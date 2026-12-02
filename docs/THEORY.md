@@ -119,3 +119,7 @@ It is:
 > the smallest representation and execution cost that preserves the required semantic space.
 
 That principle should be reflected in benchmarks, documentation, and future ontology implementations.
+
+## Theory chapter index
+
+Continue with the [MicroBundleIngestor theory index](theory/README.md) for the source-grounded ingestion path from OpenAPI JSON to capability ports.
