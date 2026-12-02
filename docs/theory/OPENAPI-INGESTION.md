@@ -1,0 +1,184 @@
+# From OpenAPI JSON to a capability definition
+
+## 1. The problem: ingest a contract, not an Experience
+
+An external API description is useful input, but it is not yet a Workshop capability. OpenAPI describes an HTTP-facing contract: servers, paths, operations, parameters, and responses. An Experience needs a more stable conceptual boundary: operations with named inputs and outputs that a composition system can connect.
+
+MicroBundleIngestor currently demonstrates the first transformation:
+
+```
+OpenAPI / Swagger JSON URL
+          |
+          v
+     HttpClient GET
+          |
+          v
+   JSON document parse
+          |
+          v
+ ApiExperienceDefinition
+          |
+          v
+   CapabilityCompiler
+          |
+          v
+ CapabilityDefinition
+```
+
+The result is a transport-neutral capability description. It is not a completed MicroBundle, an executable API client, or a composed Experience.
+
+## 2. Input boundary: URL to JSON document
+
+The current entry point is `OpenApiUrlIngestor.IngestAsync(Uri, CancellationToken)`.
+
+The method:
+
+1. rejects a null URI;
+2. issues an HTTP GET through the injected `HttpClient`;
+3. calls `EnsureSuccessStatusCode`, so non-success HTTP responses fail through the standard HTTP exception path;
+4. parses the response stream as JSON;
+5. requires the root object to contain either an `openapi` or `swagger` property;
+6. reads the API title, description, and version from `info`, using the source host as the title fallback;
+7. extracts the supported server and operation details.
+
+The HTTP client is injected. The class does not construct its own handler or establish a host-specific network policy.
+
+### Failure behavior visible in source
+
+| Condition | Current behavior |
+|---|---|
+| Null source URI | Argument-null exception |
+| HTTP non-success response | `EnsureSuccessStatusCode` throws |
+| Invalid JSON | JSON parser exception |
+| Root has neither `openapi` nor `swagger` | `InvalidDataException` |
+| Missing or non-array `servers` | Empty server list |
+| Missing or non-object `paths` | Empty operation list |
+
+The current tests exercise successful ingestion with a stub HTTP handler. They do not yet provide dedicated assertions for each failure row. Treat those rows as source-derived behavior, not as a complete failure-regression suite.
+
+## 3. The intermediate representation
+
+The ingestor creates an `ApiExperienceDefinition` containing:
+
+- source URL;
+- title, description, and API version;
+- server URLs and optional descriptions;
+- operations.
+
+Each operation currently carries:
+
+- operation ID (or a generated fallback of `METHOD path`);
+- normalized uppercase HTTP method;
+- path, summary, and description;
+- operation-level parameters;
+- responses.
+
+A parameter records its name, location, required flag, simple schema type, description, and string-valued enum members. A response records its status-code key, description, a simple schema type, and the first discovered media type.
+
+This representation intentionally does not expose raw JSON nodes to the capability compiler. The compiler consumes the typed records instead of depending directly on the OpenAPI document structure.
+
+## 4. Compilation: API contract to capability ports
+
+`CapabilityCompiler.Compile` maps every API operation to a `CapabilityOperationDefinition`.
+
+The current mapping is direct:
+
+- each parsed API parameter becomes an input port;
+- each parsed response becomes an output port named `response-{statusCode}`;
+- the API method and path remain attached to the operation;
+- the capability kind is `RemoteApi`;
+- the capability ID is currently derived from trimmed title and API version.
+
+For input ports, the compiler uses the parsed schema type, falling back to `string`. For output ports, it uses the parsed response schema type, falling back to `unknown`.
+
+The current semantic hints are deliberately modest:
+
+- parameter names containing `latitude` or `longitude` map to `geographic-coordinate`;
+- parameter names containing `location` map to `location`;
+- parameters with string enum values map to `enumeration`;
+- JSON response content types map to `json`.
+
+These are hints for a downstream composer, not authoritative UI instructions. Forge remains responsible for deciding how ports are presented, grouped, bound, and invoked.
+
+## 5. Worked example: Places API
+
+The test fixture in `OpenApiUrlIngestorTests.IngestAsync_ExtractsOperationsAndParameters` supplies an OpenAPI JSON document with:
+
+- title `Places API`;
+- version `1.2.0`;
+- one server;
+- `GET /places`, operation ID `findPlaces`;
+- required numeric `latitude` input;
+- optional `category` input with `restaurant` and `museum` enum values;
+- a `200` response whose first media type is `application/json` and whose schema type is `array`.
+
+The test asserts that ingestion retains the title, operation method and path, parameter count and enum values, and response status and schema type.
+
+`CapabilityDefinitionTests.Compiler_ConvertsApiParametersIntoInputPorts` separately verifies the compiler mapping for the same conceptual operation: two input ports, geographic-coordinate and enumeration hints, one output port, array value type, and JSON semantic hint.
+
+Together, these tests cover the two central transformations independently:
+
+```
+HTTP/JSON fixture -> ApiExperienceDefinition
+ApiExperienceDefinition -> CapabilityDefinition
+```
+
+They do not yet test a single combined ingestion-to-compiled-capability call. That end-to-end assertion is a useful next test.
+
+## 6. Important implementation limits
+
+The current parser is a narrow first adapter, not a complete OpenAPI implementation. The following are not represented by the current model/parser path:
+
+- path-item-level parameters and parameter override/merge rules;
+- `$ref` resolution;
+- request bodies and request-body content schemas;
+- nested object/array schema structure, formats, constraints, and composition keywords;
+- security schemes, OAuth flows, API keys, and credential requirements;
+- links, callbacks, webhooks, and server-variable expansion;
+- non-string enum values;
+- a deliberate selection policy for multiple response media types (the current parser takes the first media type);
+- validation of the OpenAPI/Swagger version value beyond checking that the corresponding root property exists.
+
+A document can therefore contain valid OpenAPI features that this representation silently omits. Consumers must not interpret absence from the compiled capability as proof that the source contract had no such feature.
+
+## 7. Security and operational boundary
+
+The current `OpenApiUrlIngestor` performs a GET against the supplied URI using its injected `HttpClient`. The class itself does not enforce:
+
+- an allowed scheme or host list;
+- DNS/IP filtering or protection against private-network and loopback targets;
+- redirect policy;
+- response-size or decompression limits;
+- request timeouts;
+- credential isolation;
+- content-type policy.
+
+Those controls must be supplied by the host that configures the HTTP client and accepts ingestion requests. In particular, do not expose arbitrary URL ingestion to untrusted callers without an explicit outbound-network policy. A capability definition is descriptive data; it does not authorize the remote operation or enforce the repository's Forge-only write rule.
+
+The separate Repository capability definition declares `microbundle.get` and `microbundle.put`, with a Forge access-policy entry. The domain documentation correctly treats this metadata as a declaration only: the repository host must enforce caller identity and operation authorization.
+
+## 8. Architectural ownership
+
+The boundaries should remain distinct:
+
+| Concern | Owner |
+|---|---|
+| Acquire and interpret an external API description | MicroBundleIngestor |
+| Produce typed API and capability definitions | MicroBundleIngestor |
+| Decide Experience layout, controls, and port wiring | Forge |
+| Compose artifacts and determine runtime composition | MicroBundleRepository / composition boundary, according to its contract |
+| Execute workflow/state behavior | FSM_Execution and the registered runtime handlers |
+| Enforce network, identity, credentials, and operation permissions | Trusted host/runtime boundary |
+
+Ingestion is not a workflow scheduler. It may expose an ingestion operation as a capability for an execution system to invoke, but it must not become the authoritative owner of workflow orchestration.
+
+## 9. Next evidence to add
+
+The most valuable next increments are testable and bounded:
+
+1. Add failure tests for non-success HTTP responses, malformed JSON, and non-OpenAPI JSON.
+2. Add a combined test that ingests the Places fixture and compiles the resulting definition.
+3. Decide and test the intended support level for path-level parameters, request bodies, and `$ref` before expanding the parser.
+4. Add host-level tests for outbound URL policy and response limits wherever the production host configures the injected `HttpClient`.
+
+Do not claim full OpenAPI compatibility until those behaviors are implemented and covered.
