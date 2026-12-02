@@ -166,7 +166,9 @@ The boundaries should remain distinct:
 | Acquire and interpret an external API description | MicroBundleIngestor |
 | Produce typed API and capability definitions | MicroBundleIngestor |
 | Decide Experience layout, controls, and port wiring | Forge |
-| Compose artifacts and determine runtime composition | MicroBundleRepository / composition boundary, according to its contract |
+| Store and retrieve immutable MicroBundle artifacts | MicroBundleRepository |
+| Compose artifacts and materialize runtime representations | FSM_COS |
+
 | Execute workflow/state behavior | FSM_Execution and the registered runtime handlers |
 | Enforce network, identity, credentials, and operation permissions | Trusted host/runtime boundary |
 
