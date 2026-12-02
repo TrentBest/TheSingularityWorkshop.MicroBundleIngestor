@@ -30,7 +30,7 @@ public sealed class OpenApiUrlIngestorFailureTests
             """{"openapi": "3.0.3", "info": """));
         var ingestor = new OpenApiUrlIngestor(client);
 
-        await Assert.ThrowsAsync<JsonException>(
+        await Assert.ThrowsAnyAsync<JsonException>(
             () => ingestor.IngestAsync(SourceUrl));
     }
 
