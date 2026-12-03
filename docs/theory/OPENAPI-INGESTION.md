@@ -54,7 +54,7 @@ The HTTP client is injected. The class does not construct its own handler or est
 | Missing or non-array `servers` | Empty server list |
 | Missing or non-object `paths` | Empty operation list |
 
-The current tests exercise successful ingestion with a stub HTTP handler. They do not yet provide dedicated assertions for each failure row. Treat those rows as source-derived behavior, not as a complete failure-regression suite.
+The test suite includes dedicated failure assertions for non-success HTTP responses, malformed JSON, and JSON documents that do not identify themselves as OpenAPI/Swagger. These cover the three principal failure rows above; they do not establish exhaustive validation of malformed OpenAPI structures.
 
 ## 3. The intermediate representation
 
@@ -116,14 +116,16 @@ The test asserts that ingestion retains the title, operation method and path, pa
 
 `CapabilityDefinitionTests.Compiler_ConvertsApiParametersIntoInputPorts` separately verifies the compiler mapping for the same conceptual operation: two input ports, geographic-coordinate and enumeration hints, one output port, array value type, and JSON semantic hint.
 
-Together, these tests cover the two central transformations independently:
+The `OpenApiCapabilityPipelineTests.IngestAndCompile_ProducesCapabilityWithInputAndOutputPorts` test now exercises both transformations in one call path:
 
 ```
-HTTP/JSON fixture -> ApiExperienceDefinition
-ApiExperienceDefinition -> CapabilityDefinition
+HTTP/JSON fixture
+      -> ApiExperienceDefinition
+      -> CapabilityDefinition
+      -> asserted input/output ports
 ```
 
-They do not yet test a single combined ingestion-to-compiled-capability call. That end-to-end assertion is a useful next test.
+It verifies the operation identity and HTTP method/path, required numeric latitude input, optional enum category input, and JSON array response output. This is an end-to-end test of the currently supported subset, not evidence of full OpenAPI compatibility.
 
 ## 6. Important implementation limits
 
@@ -178,9 +180,9 @@ Ingestion is not a workflow scheduler. It may expose an ingestion operation as a
 
 The most valuable next increments are testable and bounded:
 
-1. Add failure tests for non-success HTTP responses, malformed JSON, and non-OpenAPI JSON.
-2. Add a combined test that ingests the Places fixture and compiles the resulting definition.
-3. Decide and test the intended support level for path-level parameters, request bodies, and `$ref` before expanding the parser.
-4. Add host-level tests for outbound URL policy and response limits wherever the production host configures the injected `HttpClient`.
+1. Decide and test the intended support level for path-level parameters, request bodies, and `$ref` before expanding the parser; these are currently outside the represented model.
+2. Add tests for malformed structural elements and unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
+3. Add host-level tests for outbound URL policy, redirect handling, timeouts, and response limits wherever the production host configures the injected `HttpClient`.
+4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
 
-Do not claim full OpenAPI compatibility until those behaviors are implemented and covered.
+Do not claim full OpenAPI compatibility or completed MicroBundle materialization until those behaviors are implemented and covered.
