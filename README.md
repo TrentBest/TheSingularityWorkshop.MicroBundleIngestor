@@ -151,7 +151,7 @@ The current development line includes:
 - semantic port hints;
 - the MicroBundle Repository capability definition;
 - Forge-only repository Put policy metadata;
-- unit tests for API ingestion and capability composition;
+- unit tests for successful and failed API ingestion, plus an end-to-end ingestion-to-capability pipeline assertion;
 - deterministic, transport-neutral domain types;
 - build validation through GitHub Actions.
 
