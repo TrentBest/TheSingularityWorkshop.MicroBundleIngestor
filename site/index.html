@@ -129,7 +129,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 
   <section class="scene active" data-panel="0" aria-labelledby="capture-title">
     <div><div class="index">01 / CONTRACT ARRIVAL</div><h2 id="capture-title">Read the promise before building the instrument.</h2>
-      <p>The current adapter accepts an OpenAPI or Swagger JSON URL. It acquires the document, checks that it has a recognized contract root, and extracts the API's identity, servers, paths, operations, parameters, and responses.</p>
+      <p>The current adapter accepts an OpenAPI or Swagger JSON URL. It checks the HTTP response, parses JSON, checks for an <code>openapi</code> or <code>swagger</code> root property, then extracts top-level paths, HTTP operations, operation-level parameters, and response declarations. It does not yet resolve references or parse request bodies.</p>
+      <p><a href="https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/blob/development/src/TheSingularityWorkshop.MicroBundleIngestor/Api/OpenApiUrlIngestor.cs">Inspect OpenApiUrlIngestor.cs ↗</a></p>
       <div class="chips"><span class="chip good">Implemented · URL ingestion</span><span class="chip good">Implemented · JSON validation</span><span class="chip warn">Partial · OpenAPI coverage</span></div>
     </div>
     <div class="codepanel"><div class="cap">Incoming contract · illustrative excerpt</div><pre>{
@@ -162,6 +163,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
       <div class="port"><span>Input port</span><b>longitude · geographic</b></div>
       <div class="port"><span>Output port</span><b>response · JSON</b></div>
       <div class="port"><span>Consumer</span><b>Forge composition</b></div>
+      <p style="font-size:10px;color:#8faab2;margin:10px 0 0">Compiler rule: operation parameters become input ports; declared responses become output ports. Latitude/longitude names receive the geographic-coordinate hint. This is the compiler mapping, not a captured runtime result.</p>
+      <p style="font-size:10px;margin:8px 0 0"><a href="https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/blob/development/src/TheSingularityWorkshop.MicroBundleIngestor/Capabilities/CapabilityCompiler.cs">Inspect CapabilityCompiler.cs ↗</a></p>
     </div>
   </section>
 
@@ -181,8 +184,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 <aside class="aside" aria-label="Readiness and next steps">
   <div><div class="eyebrow">TRUTH REGISTER</div><h3>What is real today?</h3><p>Evidence belongs to the repository that owns the implementation. A diagram is an explanation, not an integration test.</p></div>
   <div class="fact"><div class="fact-head">OpenAPI / Swagger intake <span class="pill live">Implemented</span></div><p>URL acquisition, JSON parsing, recognized-root checks, and API definition extraction.</p></div>
-  <div class="fact"><div class="fact-head">Capability compiler <span class="pill live">Implemented</span></div><p>Operations, ports, semantic hints, and a Repository capability definition.</p></div>
-  <div class="fact"><div class="fact-head">Contract completeness <span class="pill partial">Partial</span></div><p>Advanced references, nested schemas, request bodies, and broader OpenAPI features remain incomplete.</p></div>
+  <div class="fact"><div class="fact-head">Capability compiler <span class="pill live">Implemented</span></div><p>Operations, operation-parameter input ports, response output ports, geographic/location/enum hints, and a separate Repository capability definition.</p></div>
+  <div class="fact"><div class="fact-head">Contract completeness <span class="pill partial">Partial</span></div><p>Current parser reads operation-level parameters and response media declarations. Path-level parameters, request bodies, $ref resolution, nested/array schema traversal, and richer validation are not implemented yet.</p></div>
   <div class="fact"><div class="fact-head">Deterministic bundle artifact <span class="pill next">Planned</span></div><p>Artifact serialization and content hashing remain a future boundary; semantic identity and byte identity must stay distinct.</p></div>
   <div class="actions">
     <a class="action primary" href="https://github.com/TrentBest/TheSingularityWorkshop.FSM_COS">Enter Assembly Hall ↗</a>
