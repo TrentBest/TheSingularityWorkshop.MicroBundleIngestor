@@ -2,6 +2,8 @@
 
 # TheSingularityWorkshop.MicroBundleIngestor
 
+[Enter the Capability Intake experience](https://trentbest.github.io/TheSingularityWorkshop.MicroBundleIngestor/) · [Workshop narrative and destination map](https://trentbest.github.io/StoryBuilder/)
+
 
 [![Sith Policy](assets/sith-policy.svg)](https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/actions/workflows/sith-policy.yml)
 > **The ingestion boundary for turning external APIs into reusable capabilities.**
@@ -30,7 +32,7 @@ Separate external-contract ingestion from capability definition and runtime invo
 
 ## 🟢 04 See it in a minute
 
-Start with the multiple API paths section below and use the documented tests to validate the current ingestion and capability contracts.
+Enter the [Capability Intake experience](https://trentbest.github.io/TheSingularityWorkshop.MicroBundleIngestor/) for the guided Capture → Distill → Hand off journey, then use the documented tests below to validate the current ingestion and capability contracts.
 
 ## 🟪 05 Documentation and theory
 
