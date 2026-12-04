@@ -1,0 +1,132 @@
+name: MicroBundle Ingestor Pages
+
+on:
+  push:
+    branches: [development]
+  pull_request:
+    branches: [development]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Authorize deployment of the validated Pages artifact'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: microbundle-ingestor-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore solution
+        run: dotnet restore TheSingularityWorkshop.MicroBundleIngestor.sln
+
+      - name: Build solution
+        run: dotnet build TheSingularityWorkshop.MicroBundleIngestor.sln --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test TheSingularityWorkshop.MicroBundleIngestor.sln --configuration Release --no-build
+
+      - name: Assemble and validate Pages experience
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_REF: ${{ github.ref }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          cp -R site/. _site/
+          python - <<'PY'
+          import json
+          import os
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.lang = False
+                  self.h1 = 0
+                  self.main = 0
+              def handle_starttag(self, tag, attrs):
+                  values = dict(attrs)
+                  if tag == "html":
+                      self.lang = bool(values.get("lang"))
+                  elif tag == "h1":
+                      self.h1 += 1
+                  elif tag == "main":
+                      self.main += 1
+
+          page = Path("_site/index.html")
+          if not page.is_file():
+              raise SystemExit("FAIL: site/index.html is missing")
+          audit = Audit()
+          audit.feed(page.read_text(encoding="utf-8"))
+          audit.close()
+          if not audit.lang or audit.h1 != 1 or audit.main != 1:
+              raise SystemExit(
+                  f"FAIL: HTML structure (lang={audit.lang}, h1={audit.h1}, main={audit.main})"
+              )
+
+          record = {
+              "schema": "microbundle-ingestor.pages-build.v1",
+              "repository": os.environ["REPOSITORY"],
+              "sourceRef": os.environ["SOURCE_REF"],
+              "sourceSha": os.environ["SOURCE_SHA"],
+              "workflow": os.environ["WORKFLOW"],
+              "runId": os.environ["RUN_ID"],
+              "runAttempt": int(os.environ["RUN_ATTEMPT"]),
+              "runUrl": f'{os.environ["SERVER_URL"]}/{os.environ["REPOSITORY"]}/actions/runs/{os.environ["RUN_ID"]}',
+              "validation": ["dotnet restore", "dotnet build --configuration Release", "dotnet test --configuration Release", "Pages HTML structure"],
+              "result": "passed"
+          }
+          Path("_site/build.json").write_text(
+              json.dumps(record, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          touch _site/.nojekyll
+          test -s _site/index.html
+          test -s _site/build.json
+          grep -F 'The contract is the signal.' _site/index.html
+          grep -F 'microbundle-ingestor.pages-build.v1' _site/build.json
+          grep -F 'passed' _site/build.json
+
+      - name: Upload validated Pages artifact
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # pinned commit SHA
+        with:
+          path: _site
+
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/development' && inputs.deploy == true) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/development' && contains(github.event.head_commit.message, '[deploy-pages]'))
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    uses: TrentBest/TheSingularityWorkshop.CiAi/.github/workflows/deploy-pages.yml@1f47f5b2a3e806ba0ab70fcc2d5ca53e48bdabdf
