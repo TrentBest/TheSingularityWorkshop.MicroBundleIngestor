@@ -140,6 +140,34 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         }
     }
 
+    private static ApiRequestBodyDefinition? ParseRequestBody(JsonElement operation)
+    {
+        if (!operation.TryGetProperty("requestBody", out var requestBody) ||
+            requestBody.ValueKind != JsonValueKind.Object)
+            return null;
+
+        string? contentType = null;
+        string? schemaType = null;
+
+        if (requestBody.TryGetProperty("content", out var content) &&
+            content.ValueKind == JsonValueKind.Object)
+        {
+            var mediaType = content.EnumerateObject().FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(mediaType.Name))
+            {
+                contentType = mediaType.Name;
+                if (mediaType.Value.TryGetProperty("schema", out var schema))
+                    schemaType = GetString(schema, "type");
+            }
+        }
+
+        return new ApiRequestBodyDefinition(
+            GetBoolean(requestBody, "required"),
+            GetString(requestBody, "description"),
+            contentType,
+            schemaType);
+    }
+
     private static IReadOnlyList<ApiResponseDefinition> ParseResponses(JsonElement operation)
     {
         if (!operation.TryGetProperty("responses", out var responses) ||
