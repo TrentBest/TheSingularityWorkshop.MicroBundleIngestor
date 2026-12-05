@@ -21,7 +21,8 @@ public sealed record ApiOperationDefinition(
     [property: JsonPropertyName("summary")] string? Summary,
     [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("parameters")] IReadOnlyList<ApiParameterDefinition> Parameters,
-    [property: JsonPropertyName("responses")] IReadOnlyList<ApiResponseDefinition> Responses,\n    [property: JsonPropertyName("requestBody")] ApiRequestBodyDefinition? RequestBody = null);
+    [property: JsonPropertyName("responses")] IReadOnlyList<ApiResponseDefinition> Responses,
+    [property: JsonPropertyName("requestBody")] ApiRequestBodyDefinition? RequestBody = null);
 
 public sealed record ApiParameterDefinition(
     [property: JsonPropertyName("name")] string Name,
@@ -31,7 +32,13 @@ public sealed record ApiParameterDefinition(
     [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("enum")] IReadOnlyList<string> AllowedValues);
 
-public sealed record ApiRequestBodyDefinition(\n    [property: JsonPropertyName("required")] bool Required,\n    [property: JsonPropertyName("description")] string? Description,\n    [property: JsonPropertyName("contentType")] string? ContentType,\n    [property: JsonPropertyName("schema")] string? SchemaType);\n\npublic sealed record ApiResponseDefinition(
+public sealed record ApiRequestBodyDefinition(
+    [property: JsonPropertyName("required")] bool Required,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("contentType")] string? ContentType,
+    [property: JsonPropertyName("schema")] string? SchemaType);
+
+public sealed record ApiResponseDefinition(
     [property: JsonPropertyName("statusCode")] string StatusCode,
     [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("schema")] string? SchemaType,
