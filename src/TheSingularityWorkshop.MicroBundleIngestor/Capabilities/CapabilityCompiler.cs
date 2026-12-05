@@ -9,12 +9,9 @@ public static class CapabilityCompiler
         ArgumentNullException.ThrowIfNull(definition);
 
         var operations = definition.Operations
-            .Select(operation => new CapabilityOperationDefinition(
-                operation.OperationId,
-                operation.Summary ?? operation.OperationId,
-                operation.Method,
-                operation.Path,
-                operation.Parameters
+            .Select(operation =>
+            {
+                var inputs = operation.Parameters
                     .Select(parameter => new CapabilityPortDefinition(
                         parameter.Name,
                         CapabilityPortDirection.Input,
@@ -22,8 +19,20 @@ public static class CapabilityCompiler
                         parameter.Required,
                         InferSemanticType(parameter),
                         parameter.AllowedValues))
-                    .ToArray(),
-                operation.Responses
+                    .ToList();
+
+                if (operation.RequestBody is { } requestBody)
+                {
+                    inputs.Add(new CapabilityPortDefinition(
+                        "body",
+                        CapabilityPortDirection.Input,
+                        requestBody.SchemaType ?? "unknown",
+                        requestBody.Required,
+                        InferRequestBodySemanticType(requestBody),
+                        []));
+                }
+
+                var outputs = operation.Responses
                     .Select(response => new CapabilityPortDefinition(
                         $"response-{response.StatusCode}",
                         CapabilityPortDirection.Output,
@@ -31,7 +40,16 @@ public static class CapabilityCompiler
                         false,
                         InferResponseSemanticType(response),
                         []))
-                    .ToArray()))
+                    .ToArray();
+
+                return new CapabilityOperationDefinition(
+                    operation.OperationId,
+                    operation.Summary ?? operation.OperationId,
+                    operation.Method,
+                    operation.Path,
+                    inputs,
+                    outputs);
+            })
             .ToArray();
 
         return new CapabilityDefinition(
@@ -58,6 +76,11 @@ public static class CapabilityCompiler
 
         return null;
     }
+
+    private static string? InferRequestBodySemanticType(ApiRequestBodyDefinition requestBody) =>
+        requestBody.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) == true
+            ? "json"
+            : requestBody.ContentType;
 
     private static string? InferResponseSemanticType(ApiResponseDefinition response) =>
         response.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) == true
