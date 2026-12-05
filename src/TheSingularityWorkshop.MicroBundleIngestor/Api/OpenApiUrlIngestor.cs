@@ -75,7 +75,7 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                     path.Name,
                     GetString(operation, "summary"),
                     GetString(operation, "description"),
-                    ParseParameters(operation),
+                    ParseParameters(path.Value, operation),
                     ParseResponses(operation)));
             }
         }
@@ -83,34 +83,61 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         return operations;
     }
 
-    private static IReadOnlyList<ApiParameterDefinition> ParseParameters(JsonElement operation)
+    private static IReadOnlyList<ApiParameterDefinition> ParseParameters(
+        JsonElement path,
+        JsonElement operation)
     {
-        if (!operation.TryGetProperty("parameters", out var parameters) ||
-            parameters.ValueKind != JsonValueKind.Array)
-            return [];
+        var parameters = new List<ApiParameterDefinition>();
 
-        return parameters.EnumerateArray()
-            .Where(parameter => parameter.ValueKind == JsonValueKind.Object)
-            .Select(parameter =>
-            {
-                var schemaType = parameter.TryGetProperty("schema", out var schema)
-                    ? GetString(schema, "type")
-                    : GetString(parameter, "type");
+        AddParameters(path, parameters);
+        AddParameters(operation, parameters);
 
-                var allowedValues = parameter.TryGetProperty("schema", out var parameterSchema)
-                    ? ParseEnum(parameterSchema)
-                    : ParseEnum(parameter);
+        return parameters;
+    }
 
-                return new ApiParameterDefinition(
-                    GetString(parameter, "name") ?? string.Empty,
-                    GetString(parameter, "in") ?? string.Empty,
-                    GetBoolean(parameter, "required"),
-                    schemaType,
-                    GetString(parameter, "description"),
-                    allowedValues);
-            })
-            .Where(parameter => !string.IsNullOrWhiteSpace(parameter.Name))
-            .ToArray();
+    private static void AddParameters(
+        JsonElement owner,
+        List<ApiParameterDefinition> parameters)
+    {
+        if (!owner.TryGetProperty("parameters", out var parameterArray) ||
+            parameterArray.ValueKind != JsonValueKind.Array)
+            return;
+
+        foreach (var parameter in parameterArray.EnumerateArray())
+        {
+            if (parameter.ValueKind != JsonValueKind.Object)
+                continue;
+
+            var name = GetString(parameter, "name");
+            var location = GetString(parameter, "in");
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(location))
+                continue;
+
+            var schemaType = parameter.TryGetProperty("schema", out var schema)
+                ? GetString(schema, "type")
+                : GetString(parameter, "type");
+
+            var allowedValues = parameter.TryGetProperty("schema", out var parameterSchema)
+                ? ParseEnum(parameterSchema)
+                : ParseEnum(parameter);
+
+            var definition = new ApiParameterDefinition(
+                name,
+                location,
+                GetBoolean(parameter, "required"),
+                schemaType,
+                GetString(parameter, "description"),
+                allowedValues);
+
+            var existingIndex = parameters.FindIndex(existing =>
+                string.Equals(existing.Name, name, StringComparison.Ordinal) &&
+                string.Equals(existing.Location, location, StringComparison.Ordinal));
+
+            if (existingIndex >= 0)
+                parameters[existingIndex] = definition;
+            else
+                parameters.Add(definition);
+        }
     }
 
     private static IReadOnlyList<ApiResponseDefinition> ParseResponses(JsonElement operation)
