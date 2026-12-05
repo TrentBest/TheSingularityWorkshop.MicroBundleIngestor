@@ -129,7 +129,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 
   <section class="scene active" data-panel="0" aria-labelledby="capture-title">
     <div><div class="index">01 / CONTRACT ARRIVAL</div><h2 id="capture-title">Read the promise before building the instrument.</h2>
-      <p>The current adapter accepts an OpenAPI or Swagger JSON URL. It checks the HTTP response, parses JSON, checks for an <code>openapi</code> or <code>swagger</code> root property, then extracts top-level paths, HTTP operations, operation-level parameters, and response declarations. It does not yet resolve references or parse request bodies.</p>
+      <p>The current adapter accepts an OpenAPI or Swagger JSON URL. It checks the HTTP response, parses JSON, checks for an <code>openapi</code> or <code>swagger</code> root property, then extracts top-level paths, HTTP operations, inherited path-item and operation-level parameters, inline request bodies, and response declarations. Operation-level parameters override matching path-item parameters. Local and external references are not yet resolved.</p>
       <p><a href="https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/blob/development/src/TheSingularityWorkshop.MicroBundleIngestor/Api/OpenApiUrlIngestor.cs">Inspect OpenApiUrlIngestor.cs ↗</a></p>
       <div class="chips"><span class="chip good">Implemented · URL ingestion</span><span class="chip good">Implemented · JSON validation</span><span class="chip warn">Partial · OpenAPI coverage</span></div>
     </div>
@@ -163,7 +163,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
       <div class="port"><span>Input port</span><b>longitude · geographic</b></div>
       <div class="port"><span>Output port</span><b>response · JSON</b></div>
       <div class="port"><span>Consumer</span><b>Forge composition</b></div>
-      <p style="font-size:10px;color:#8faab2;margin:10px 0 0">Compiler rule: operation parameters become input ports; declared responses become output ports. Latitude/longitude names receive the geographic-coordinate hint. This is the compiler mapping, not a captured runtime result.</p>
+      <p style="font-size:10px;color:#8faab2;margin:10px 0 0">Compiler rule: operation parameters and inline request bodies become input ports; declared responses become output ports. Latitude/longitude names receive the geographic-coordinate hint. This is the compiler mapping, not a captured runtime result.</p>
       <p style="font-size:10px;margin:8px 0 0"><a href="https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/blob/development/src/TheSingularityWorkshop.MicroBundleIngestor/Capabilities/CapabilityCompiler.cs">Inspect CapabilityCompiler.cs ↗</a></p>
     </div>
   </section>
