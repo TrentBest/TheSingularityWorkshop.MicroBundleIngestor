@@ -76,7 +76,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                     GetString(operation, "summary"),
                     GetString(operation, "description"),
                     ParseParameters(path.Value, operation),
-                    ParseResponses(operation)));
+                    ParseResponses(operation),
+                    ParseRequestBody(operation)));
             }
         }
 
