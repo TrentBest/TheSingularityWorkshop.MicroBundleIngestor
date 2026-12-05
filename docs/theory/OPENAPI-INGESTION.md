@@ -70,7 +70,7 @@ Each operation currently carries:
 - operation ID (or a generated fallback of `METHOD path`);
 - normalized uppercase HTTP method;
 - path, summary, and description;
-- operation-level parameters;
+- path-item and operation-level parameters, with operation-level overrides by `(name, in)`;
 - responses.
 
 A parameter records its name, location, required flag, simple schema type, description, and string-valued enum members. A response records its status-code key, description, a simple schema type, and the first discovered media type.
@@ -131,7 +131,6 @@ It verifies the operation identity and HTTP method/path, required numeric latitu
 
 The current parser is a narrow first adapter, not a complete OpenAPI implementation. The following are not represented by the current model/parser path:
 
-- path-item-level parameters and parameter override/merge rules;
 - `$ref` resolution;
 - request bodies and request-body content schemas;
 - nested object/array schema structure, formats, constraints, and composition keywords;
@@ -180,7 +179,7 @@ Ingestion is not a workflow scheduler. It may expose an ingestion operation as a
 
 The most valuable next increments are testable and bounded:
 
-1. Decide and test the intended support level for path-level parameters, request bodies, and `$ref` before expanding the parser; these are currently outside the represented model.
+1. Add request-body parsing and local `$ref` resolution with tests first; path-item parameter inheritance is now implemented and covered by override tests.
 2. Add tests for malformed structural elements and unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
 3. Add host-level tests for outbound URL policy, redirect handling, timeouts, and response limits wherever the production host configures the injected `HttpClient`.
 4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
