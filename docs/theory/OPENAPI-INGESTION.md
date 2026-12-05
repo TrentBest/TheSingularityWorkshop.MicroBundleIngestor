@@ -71,9 +71,10 @@ Each operation currently carries:
 - normalized uppercase HTTP method;
 - path, summary, and description;
 - path-item and operation-level parameters, with operation-level overrides by `(name, in)`;
+- request-body metadata (required flag, description, first media type, and shallow schema type), when an inline request body is present;
 - responses.
 
-A parameter records its name, location, required flag, simple schema type, description, and string-valued enum members. A response records its status-code key, description, a simple schema type, and the first discovered media type.
+A parameter records its name, location, required flag, simple schema type, description, and string-valued enum members. A request body is represented separately from ordinary parameters. Its current supported subset records required/description plus the first media type and that media type's shallow schema type. A response records its status-code key, description, a simple schema type, and the first discovered media type.
 
 This representation intentionally does not expose raw JSON nodes to the capability compiler. The compiler consumes the typed records instead of depending directly on the OpenAPI document structure.
 
@@ -84,19 +85,20 @@ This representation intentionally does not expose raw JSON nodes to the capabili
 The current mapping is direct:
 
 - each parsed API parameter becomes an input port;
+- an inline request body becomes one input port named `body`;
 - each parsed response becomes an output port named `response-{statusCode}`;
 - the API method and path remain attached to the operation;
 - the capability kind is `RemoteApi`;
 - the capability ID is currently derived from trimmed title and API version.
 
-For input ports, the compiler uses the parsed schema type, falling back to `string`. For output ports, it uses the parsed response schema type, falling back to `unknown`.
+For parameter input ports, the compiler uses the parsed schema type, falling back to `string`. A request-body input uses its parsed schema type, falling back to `unknown`, and carries the required flag. Output ports use the parsed response schema type, falling back to `unknown`.
 
 The current semantic hints are deliberately modest:
 
 - parameter names containing `latitude` or `longitude` map to `geographic-coordinate`;
 - parameter names containing `location` map to `location`;
 - parameters with string enum values map to `enumeration`;
-- JSON response content types map to `json`.
+- JSON response and request-body content types map to `json`; non-JSON request-body content types are retained as the semantic hint.
 
 These are hints for a downstream composer, not authoritative UI instructions. Forge remains responsible for deciding how ports are presented, grouped, bound, and invoked.
 
@@ -127,17 +129,19 @@ HTTP/JSON fixture
 
 It verifies the operation identity and HTTP method/path, required numeric latitude input, optional enum category input, and JSON array response output. This is an end-to-end test of the currently supported subset, not evidence of full OpenAPI compatibility.
 
+The focused `OpenApiRequestBodyTests.IngestAndCompile_MapsInlineRequestBodyToRequiredInputPort` test verifies an inline required `application/json` body with an object schema becomes a required `body` input port with the `json` semantic hint. A second test verifies that absent request bodies remain null.
+
 ## 6. Important implementation limits
 
 The current parser is a narrow first adapter, not a complete OpenAPI implementation. The following are not represented by the current model/parser path:
 
 - `$ref` resolution;
-- request bodies and request-body content schemas;
+- `$ref` request bodies and external request-body references;
 - nested object/array schema structure, formats, constraints, and composition keywords;
 - security schemes, OAuth flows, API keys, and credential requirements;
 - links, callbacks, webhooks, and server-variable expansion;
 - non-string enum values;
-- a deliberate selection policy for multiple response media types (the current parser takes the first media type);
+- a deliberate selection policy for multiple request-body or response media types (the current parser takes the first media type);
 - validation of the OpenAPI/Swagger version value beyond checking that the corresponding root property exists.
 
 A document can therefore contain valid OpenAPI features that this representation silently omits. Consumers must not interpret absence from the compiled capability as proof that the source contract had no such feature.
@@ -179,7 +183,7 @@ Ingestion is not a workflow scheduler. It may expose an ingestion operation as a
 
 The most valuable next increments are testable and bounded:
 
-1. Add request-body parsing and local `$ref` resolution with tests first; path-item parameter inheritance is now implemented and covered by override tests.
+1. Add local `$ref` resolution for parameters, request bodies, and schemas with tests first; inline request-body parsing and path-item parameter inheritance are now implemented.
 2. Add tests for malformed structural elements and unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
 3. Add host-level tests for outbound URL policy, redirect handling, timeouts, and response limits wherever the production host configures the injected `HttpClient`.
 4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
