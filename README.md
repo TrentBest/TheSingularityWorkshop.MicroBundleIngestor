@@ -147,14 +147,14 @@ The solution is named TheSingularityWorkshop.MicroBundleIngestor.sln. The newer 
 
 The current development line includes:
 
-- OpenAPI/Swagger JSON ingestion from a URL, with HTTP-success and JSON parsing checks;
+- OpenAPI/Swagger JSON ingestion from a URL, with HTTP-success and JSON parsing checks, a JSON-object root requirement, and bounded tolerance for malformed path/media nodes;
 - canonical API definitions extracted from top-level paths, HTTP operations, path-item and operation-level parameters (including operation overrides), inline request bodies, and response declarations;
 - capability compilation: parameters and inline request bodies become input ports, while response status codes become output ports;
 - semantic port hints for geographic coordinates, locations, enumerations, and JSON request/response content;
 - explicit current parser limits: one-hop local JSON Pointer references are resolved for parameters, request bodies, responses, and their immediate schemas; external/path-item/recursive references and deep nested/array schema traversal are not implemented; request-body parsing selects the first media type;
 - the MicroBundle Repository capability definition;
 - Forge-only repository Put policy metadata;
-- unit tests for successful and failed API ingestion, plus an end-to-end ingestion-to-capability pipeline assertion;
+- unit tests for successful and failed API ingestion, malformed structural-node handling, and an end-to-end ingestion-to-capability pipeline assertion;
 - deterministic, transport-neutral domain types;
 - build validation through GitHub Actions.
 
