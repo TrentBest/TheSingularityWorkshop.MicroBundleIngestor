@@ -50,11 +50,14 @@ The HTTP client is injected. The class does not construct its own handler or est
 | Null source URI | Argument-null exception |
 | HTTP non-success response | `EnsureSuccessStatusCode` throws |
 | Invalid JSON | JSON parser exception |
+| Root is not a JSON object | `InvalidDataException` |
 | Root has neither `openapi` nor `swagger` | `InvalidDataException` |
 | Missing or non-array `servers` | Empty server list |
 | Missing or non-object `paths` | Empty operation list |
+| A path item is not an object | That path item is skipped |
+| A request/response media entry is not an object | Media type is retained; schema type is omitted |
 
-The test suite includes dedicated failure assertions for non-success HTTP responses, malformed JSON, and JSON documents that do not identify themselves as OpenAPI/Swagger. These cover the three principal failure rows above; they do not establish exhaustive validation of malformed OpenAPI structures.
+The test suite includes dedicated assertions for non-success HTTP responses, malformed JSON, non-OpenAPI documents, non-object document roots, malformed path items, and malformed media entries. Structural tolerance is deliberately bounded: malformed nodes are skipped or reduced to the metadata that can be read safely; this is not a full schema validator.
 
 ## 3. The intermediate representation
 
@@ -184,7 +187,7 @@ Ingestion is not a workflow scheduler. It may expose an ingestion operation as a
 The most valuable next increments are testable and bounded:
 
 1. Expand schema handling beyond shallow `type` extraction: nested objects/arrays, formats, constraints, composition keywords, and non-string enums.
-2. Add tests for malformed structural elements and unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
+2. Continue adding tests for unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
 3. Add host-level tests for outbound URL policy, redirect handling, timeouts, and response limits wherever the production host configures the injected `HttpClient`.
 4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
 
