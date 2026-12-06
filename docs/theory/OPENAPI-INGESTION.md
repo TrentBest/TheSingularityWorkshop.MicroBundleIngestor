@@ -133,10 +133,10 @@ The focused `OpenApiRequestBodyTests.IngestAndCompile_MapsInlineRequestBodyToReq
 
 ## 6. Important implementation limits
 
-The current parser is a narrow first adapter, not a complete OpenAPI implementation. The following are not represented by the current model/parser path:
+The current parser is a narrow first adapter, not a complete OpenAPI implementation. It resolves one-hop local JSON Pointer references for parameters, request bodies, responses, and the immediate schema object used by those records. External references, path-item references, and recursive/circular reference traversal remain unsupported. The following are not represented by the current model/parser path:
 
-- `$ref` resolution;
-- `$ref` request bodies and external request-body references;
+- external `$ref` resolution, recursive/circular reference traversal, and path-item references;
+- references that require more than one local JSON Pointer dereference;
 - nested object/array schema structure, formats, constraints, and composition keywords;
 - security schemes, OAuth flows, API keys, and credential requirements;
 - links, callbacks, webhooks, and server-variable expansion;
@@ -183,7 +183,7 @@ Ingestion is not a workflow scheduler. It may expose an ingestion operation as a
 
 The most valuable next increments are testable and bounded:
 
-1. Add local `$ref` resolution for parameters, request bodies, and schemas with tests first; inline request-body parsing and path-item parameter inheritance are now implemented.
+1. Expand schema handling beyond shallow `type` extraction: nested objects/arrays, formats, constraints, composition keywords, and non-string enums.
 2. Add tests for malformed structural elements and unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
 3. Add host-level tests for outbound URL policy, redirect handling, timeouts, and response limits wherever the production host configures the injected `HttpClient`.
 4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
