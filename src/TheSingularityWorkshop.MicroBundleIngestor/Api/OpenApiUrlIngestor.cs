@@ -75,9 +75,9 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                     path.Name,
                     GetString(operation, "summary"),
                     GetString(operation, "description"),
-                    ParseParameters(path.Value, operation),
-                    ParseResponses(operation),
-                    ParseRequestBody(operation)));
+                    ParseParameters(root, path.Value, operation),
+                    ParseResponses(root, operation),
+                    ParseRequestBody(root, operation)));
             }
         }
 
@@ -85,18 +85,20 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
     }
 
     private static IReadOnlyList<ApiParameterDefinition> ParseParameters(
+        JsonElement root,
         JsonElement path,
         JsonElement operation)
     {
         var parameters = new List<ApiParameterDefinition>();
 
-        AddParameters(path, parameters);
-        AddParameters(operation, parameters);
+        AddParameters(root, path, parameters);
+        AddParameters(root, operation, parameters);
 
         return parameters;
     }
 
     private static void AddParameters(
+        JsonElement root,
         JsonElement owner,
         List<ApiParameterDefinition> parameters)
     {
@@ -104,9 +106,10 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             parameterArray.ValueKind != JsonValueKind.Array)
             return;
 
-        foreach (var parameter in parameterArray.EnumerateArray())
+        foreach (var parameterReference in parameterArray.EnumerateArray())
         {
-            if (parameter.ValueKind != JsonValueKind.Object)
+            var resolvedParameter = ResolveLocalReference(root, parameterReference);
+            if (resolvedParameter is not { ValueKind: JsonValueKind.Object } parameter)
                 continue;
 
             var name = GetString(parameter, "name");
@@ -115,11 +118,15 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                 continue;
 
             var schemaType = parameter.TryGetProperty("schema", out var schema)
-                ? GetString(schema, "type")
+                ? ResolveLocalReference(root, schema) is { } resolvedSchema
+                    ? GetString(resolvedSchema, "type")
+                    : null
                 : GetString(parameter, "type");
 
             var allowedValues = parameter.TryGetProperty("schema", out var parameterSchema)
-                ? ParseEnum(parameterSchema)
+                ? ResolveLocalReference(root, parameterSchema) is { } resolvedParameterSchema
+                    ? ParseEnum(resolvedParameterSchema)
+                    : []
                 : ParseEnum(parameter);
 
             var definition = new ApiParameterDefinition(
@@ -141,10 +148,13 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         }
     }
 
-    private static ApiRequestBodyDefinition? ParseRequestBody(JsonElement operation)
+    private static ApiRequestBodyDefinition? ParseRequestBody(JsonElement root, JsonElement operation)
     {
-        if (!operation.TryGetProperty("requestBody", out var requestBody) ||
-            requestBody.ValueKind != JsonValueKind.Object)
+        if (!operation.TryGetProperty("requestBody", out var requestBodyReference))
+            return null;
+
+        var resolvedRequestBody = ResolveLocalReference(root, requestBodyReference);
+        if (resolvedRequestBody is not { ValueKind: JsonValueKind.Object } requestBody)
             return null;
 
         string? contentType = null;
@@ -157,8 +167,9 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             if (!string.IsNullOrWhiteSpace(mediaType.Name))
             {
                 contentType = mediaType.Name;
-                if (mediaType.Value.TryGetProperty("schema", out var schema))
-                    schemaType = GetString(schema, "type");
+                if (mediaType.Value.TryGetProperty("schema", out var schema) &&
+                    ResolveLocalReference(root, schema) is { } resolvedSchema)
+                    schemaType = GetString(resolvedSchema, "type");
             }
         }
 
@@ -169,37 +180,85 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             schemaType);
     }
 
-    private static IReadOnlyList<ApiResponseDefinition> ParseResponses(JsonElement operation)
+    private static IReadOnlyList<ApiResponseDefinition> ParseResponses(JsonElement root, JsonElement operation)
     {
         if (!operation.TryGetProperty("responses", out var responses) ||
             responses.ValueKind != JsonValueKind.Object)
             return [];
 
-        return responses.EnumerateObject()
-            .Select(response =>
+        var definitions = new List<ApiResponseDefinition>();
+
+        foreach (var response in responses.EnumerateObject())
+        {
+            var resolvedResponse = ResolveLocalReference(root, response.Value);
+            if (resolvedResponse is not { ValueKind: JsonValueKind.Object } responseObject)
+                continue;
+
+            string? schemaType = null;
+            string? contentType = null;
+
+            if (responseObject.TryGetProperty("content", out var content) &&
+                content.ValueKind == JsonValueKind.Object)
             {
-                string? schemaType = null;
-                string? contentType = null;
-
-                if (response.Value.TryGetProperty("content", out var content) &&
-                    content.ValueKind == JsonValueKind.Object)
+                var mediaType = content.EnumerateObject().FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(mediaType.Name))
                 {
-                    var mediaType = content.EnumerateObject().FirstOrDefault();
-                    if (!string.IsNullOrWhiteSpace(mediaType.Name))
-                    {
-                        contentType = mediaType.Name;
-                        if (mediaType.Value.TryGetProperty("schema", out var schema))
-                            schemaType = GetString(schema, "type");
-                    }
+                    contentType = mediaType.Name;
+                    if (mediaType.Value.TryGetProperty("schema", out var schema) &&
+                        ResolveLocalReference(root, schema) is { } resolvedSchema)
+                        schemaType = GetString(resolvedSchema, "type");
                 }
+            }
 
-                return new ApiResponseDefinition(
-                    response.Name,
-                    GetString(response.Value, "description"),
-                    schemaType,
-                    contentType);
-            })
-            .ToArray();
+            definitions.Add(new ApiResponseDefinition(
+                response.Name,
+                GetString(responseObject, "description"),
+                schemaType,
+                contentType));
+        }
+
+        return definitions;
+    }
+
+    private static JsonElement? ResolveLocalReference(JsonElement root, JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty("$ref", out var referenceElement))
+            return element;
+
+        if (referenceElement.ValueKind != JsonValueKind.String)
+            return null;
+
+        var reference = referenceElement.GetString();
+        if (string.IsNullOrWhiteSpace(reference) || !reference.StartsWith("#/", StringComparison.Ordinal))
+            return null;
+
+        var current = root;
+        foreach (var rawSegment in reference[2..].Split('/'))
+        {
+            var segment = Uri.UnescapeDataString(rawSegment)
+                .Replace("~1", "/", StringComparison.Ordinal)
+                .Replace("~0", "~", StringComparison.Ordinal);
+
+            if (current.ValueKind == JsonValueKind.Object)
+            {
+                if (!current.TryGetProperty(segment, out current))
+                    return null;
+            }
+            else if (current.ValueKind == JsonValueKind.Array &&
+                     int.TryParse(segment, out var index) &&
+                     index >= 0 &&
+                     index < current.GetArrayLength())
+            {
+                current = current[index];
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        return current;
     }
 
     private static IReadOnlyList<string> ParseEnum(JsonElement element)
