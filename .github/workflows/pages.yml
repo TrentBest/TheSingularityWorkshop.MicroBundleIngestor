@@ -63,7 +63,6 @@ jobs:
           python - <<'PY'
           import json
           import os
-          import re
           import subprocess
           from html.parser import HTMLParser
           from pathlib import Path
@@ -126,7 +125,7 @@ jobs:
                   f"noscript={audit.noscript}, missing_ids={missing_ids})"
               )
           inline_js = "\n".join(audit.inline_scripts)
-          if len(re.findall(r'^\\s*\\["', inline_js, re.MULTILINE)) != 5:
+          if sum(line.lstrip().startswith('["') for line in inline_js.splitlines()) != 5:
               raise SystemExit("FAIL: arrival must contain exactly five authored beats")
           if 'event.key === "Escape"' not in inline_js or "experience.inert = true" not in inline_js:
               raise SystemExit("FAIL: arrival keyboard or focus isolation contract is missing")
