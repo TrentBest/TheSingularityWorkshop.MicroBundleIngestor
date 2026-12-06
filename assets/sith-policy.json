@@ -7,12 +7,11 @@
   ],
   "actual_branches": [
     "development",
-    "fix/repository-rest-package-version",
     "master"
   ],
-  "branch_count": 3,
-  "status": "NON-COMPLIANT",
-  "evaluated_at": "2026-12-06T13:25:22Z",
-  "workflow_run": "https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/actions/runs/47654862984",
-  "triggering_commit": "95d2313a379efda82f878965d8226efa2f1dc845"
+  "branch_count": 2,
+  "status": "COMPLIANT",
+  "evaluated_at": "2026-12-06T19:25:40Z",
+  "workflow_run": "https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/actions/runs/47691356111",
+  "triggering_commit": "59185c08b63f84cf860e9c51861f9c5ad331558f"
 }
