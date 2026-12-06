@@ -36,7 +36,7 @@ Enter the [Capability Intake experience](https://trentbest.github.io/TheSingular
 
 ## 🟪 05 Documentation and theory
 
-[Multiple API paths](#multiple-api-paths) · [Repository documentation](docs/)
+[Multiple API paths](#multiple-api-paths) · [Repository documentation](docs/) · [Pages Experience Contract](docs/PAGES_EXPERIENCE.md)
 
 ---
 
@@ -197,6 +197,7 @@ No NuGet publication is performed by this repository.
 ## Documentation
 
 - docs/DOMAIN.md — domain model, capability paths, ports, authorization boundary.
+- docs/PAGES_EXPERIENCE.md — visitor journey, evidence rules, ownership handoff, accessibility, and publication contract.
 - docs/THEORY.md — address-space efficiency, sparse representation, and capability-space theory.
 
 ## Architecture boundary
