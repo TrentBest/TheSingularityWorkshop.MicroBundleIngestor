@@ -17,6 +17,9 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
         var root = document.RootElement;
 
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("The supplied OpenAPI/Swagger document must be a JSON object.");
+
         if (!root.TryGetProperty("openapi", out _) &&
             !root.TryGetProperty("swagger", out _))
         {
@@ -60,6 +63,9 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
 
         foreach (var path in paths.EnumerateObject())
         {
+            if (path.Value.ValueKind != JsonValueKind.Object)
+                continue;
+
             foreach (var method in path.Value.EnumerateObject())
             {
                 if (!IsHttpMethod(method.Name) || method.Value.ValueKind != JsonValueKind.Object)
@@ -204,7 +210,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                 if (!string.IsNullOrWhiteSpace(mediaType.Name))
                 {
                     contentType = mediaType.Name;
-                    if (mediaType.Value.TryGetProperty("schema", out var schema) &&
+                    if (mediaType.Value.ValueKind == JsonValueKind.Object &&
+                        mediaType.Value.TryGetProperty("schema", out var schema) &&
                         ResolveLocalReference(root, schema) is { } resolvedSchema)
                         schemaType = GetString(resolvedSchema, "type");
                 }
@@ -265,7 +272,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
 
     private static IReadOnlyList<string> ParseEnum(JsonElement element)
     {
-        if (!element.TryGetProperty("enum", out var values) ||
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty("enum", out var values) ||
             values.ValueKind != JsonValueKind.Array)
             return [];
 
