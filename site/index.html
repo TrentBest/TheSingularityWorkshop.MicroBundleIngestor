@@ -87,13 +87,38 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 @media(max-width:900px){.hero{grid-template-columns:1fr}.instrument{min-height:170px}.layout{grid-template-columns:1fr}.aside{display:grid;grid-template-columns:1fr 1fr}.aside h3,.aside>p,.actions{grid-column:1/-1}.statusbar{grid-template-columns:1fr 1fr}.status:first-child{grid-column:1/-1}}
 @media(max-width:620px){.shell{padding:14px;gap:13px}.topbar{align-items:flex-start}.toplinks{gap:10px}.hero{gap:8px}.instrument{min-height:150px}.statusbar{grid-template-columns:1fr}.status:first-child{grid-column:auto}.scene.active{grid-template-columns:1fr}.console-head{align-items:flex-start;flex-direction:column}.aside{display:flex}.footer{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+.arrival{position:fixed;inset:0;z-index:20;display:grid;place-items:center;overflow:hidden;padding:clamp(22px,5vw,72px);background:radial-gradient(ellipse at 50% 45%,#163b49 0,transparent 42%),linear-gradient(145deg,#050d15,#0b1c29 58%,#07111a);isolation:isolate}
+.arrival[hidden]{display:none}
+.arrival:before,.arrival:after{content:"";position:absolute;z-index:-1;border:1px solid #64e6dc35;border-radius:50%;width:min(78vw,760px);aspect-ratio:1;animation:arrival-breathe 8s ease-in-out infinite alternate}
+.arrival:after{width:min(96vw,980px);border-style:dashed;animation:spin 90s linear infinite}
+@keyframes arrival-breathe{from{transform:scale(.92);opacity:.35}to{transform:scale(1.04);opacity:.8}}
+.arrival-content{width:min(100%,900px);text-align:center;display:grid;justify-items:center;gap:clamp(12px,2.5vh,24px);transition:opacity .22s ease,transform .22s ease}
+.arrival-content.changing{opacity:0;transform:translateY(10px)}
+.arrival-kicker,.arrival-count{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);font-weight:800}
+.arrival-count{color:#8baeb8}
+.arrival-title{font-size:clamp(34px,7vw,82px);line-height:.98;letter-spacing:-.06em;max-width:900px;margin:0}
+.arrival-copy{max-width:660px;color:#bdd1d7;font-size:clamp(15px,2vw,20px);margin:0}
+.arrival-glyph{width:clamp(84px,12vw,136px);aspect-ratio:1;border:1px solid #4db9b355;border-radius:30%;display:grid;place-items:center;color:var(--cyan);font-size:clamp(42px,7vw,72px);box-shadow:0 0 70px #64e6dc20,inset 0 0 35px #64e6dc12;transform:rotate(45deg)}
+.arrival-glyph span{transform:rotate(-45deg)}
+.arrival-progress{display:flex;gap:8px;margin:8px 0}
+.arrival-progress span{width:30px;height:3px;border-radius:4px;background:#284452}
+.arrival-progress span.active{background:var(--cyan);box-shadow:0 0 12px #64e6dc88}
+.arrival-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.arrival-controls button,.replay{border:1px solid #426b78;border-radius:999px;padding:10px 16px;background:#102b37;color:#eaffff;font:700 11px/1 inherit;cursor:pointer}
+.arrival-controls button.primary{background:#1b5558;border-color:#64c9bf}
+.arrival-controls button:disabled{opacity:.35;cursor:not-allowed}
+.arrival-controls button:focus-visible,.replay:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.arrival-controls .skip{background:transparent;color:#a8c2ca;border-color:#2c4754}
+.replay{padding:6px 11px;font-size:10px}
+@media(max-width:620px){.arrival{padding:22px}.arrival-controls{width:100%}.arrival-controls button{flex:1}.arrival-controls .skip{flex-basis:100%}.arrival-title{font-size:clamp(34px,10vw,58px)}}
+@media(prefers-reduced-motion:reduce){.arrival:before,.arrival:after{animation:none}.arrival-content{transition:none}}
 </style>
 </head>
 <body>
 <div class="shell">
 <header class="topbar">
   <div class="brand"><div class="mark" aria-hidden="true">⌁</div><div><small>THE SINGULARITY WORKSHOP</small><strong>CAPABILITY INTAKE / MICRO BUNDLE INGESTOR</strong></div></div>
-  <nav class="toplinks" aria-label="Workshop navigation"><a href="https://trentbest.github.io/StoryBuilder/">Workshop archive</a><a href="https://github.com/TrentBest/StoryBuilder/issues/21">Shared journey</a><a href="https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor">Source repository ↗</a></nav>
+  <nav class="toplinks" aria-label="Workshop navigation"><button class="replay" type="button" id="arrival-replay">Replay arrival</button><a href="https://trentbest.github.io/StoryBuilder/">Workshop archive</a><a href="https://github.com/TrentBest/StoryBuilder/issues/21">Shared journey</a><a href="https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor">Source repository ↗</a></nav>
 </header>
 
 <section class="hero" aria-labelledby="page-title">
@@ -200,6 +225,70 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 </div>
 <script>
 (() => {
+  const arrival = document.getElementById("arrival");
+  const experience = document.getElementById("experience");
+  const arrivalContent = document.getElementById("arrival-content");
+  const arrivalCount = document.getElementById("arrival-count");
+  const arrivalKicker = document.getElementById("arrival-kicker");
+  const arrivalTitle = document.getElementById("arrival-title");
+  const arrivalCopy = document.getElementById("arrival-copy");
+  const arrivalProgress = [...document.querySelectorAll("#arrival-progress span")];
+  const back = document.getElementById("arrival-back");
+  const next = document.getElementById("arrival-next");
+  const skip = document.getElementById("arrival-skip");
+  const replay = document.getElementById("arrival-replay");
+  const beats = [
+    ["INCOMING SIGNAL","A signal has crossed the boundary.","An external contract has arrived at the Workshop. It describes possibility, but it is not yet a capability."],
+    ["THE RAW PROMISE","A description is not an Experience.","Paths, operations, parameters, and responses are evidence about an API—not a user interface, a running workflow, or permission to act."],
+    ["THE INTAKE CHAMBER","Read what the contract actually says.","The Ingestor acquires the JSON document and distills the supported contract into typed API definitions. Unsupported structure stays outside the claim."],
+    ["THE DISTILLATION","Operations become connectable ports.","The compiler maps declared parameters and request bodies to inputs, responses to outputs, and adds modest semantic hints for downstream composition."],
+    ["THE HANDOFF","The Forge receives a capability. The next world begins.","The Ingestor stops at the definition boundary. Forge and FSM_COS compose; the trusted host owns credentials, network policy, authorization, and execution."]
+  ];
+  let beatIndex = 0;
+  function renderBeat() {
+    const beat = beats[beatIndex];
+    arrivalContent.classList.add("changing");
+    window.setTimeout(() => {
+      arrivalCount.textContent = String(beatIndex + 1).padStart(2, "0") + " / 05";
+      arrivalKicker.textContent = beat[0];
+      arrivalTitle.textContent = beat[1];
+      arrivalCopy.textContent = beat[2];
+      arrivalProgress.forEach((step, index) => step.classList.toggle("active", index <= beatIndex));
+      back.disabled = beatIndex === 0;
+      next.textContent = beatIndex === beats.length - 1 ? "Enter the Observatory" : "Continue";
+      arrivalContent.classList.remove("changing");
+    }, 120);
+  }
+  function closeArrival() {
+    arrival.hidden = true;
+    experience.inert = false;
+    document.getElementById("page-title").focus({preventScroll:true});
+  }
+  function openArrival() {
+    beatIndex = 0;
+    renderBeat();
+    experience.inert = true;
+    arrival.hidden = false;
+    next.focus();
+  }
+  back.addEventListener("click", () => { if (beatIndex > 0) { beatIndex--; renderBeat(); } });
+  next.addEventListener("click", () => {
+    if (beatIndex < beats.length - 1) { beatIndex++; renderBeat(); }
+    else closeArrival();
+  });
+  skip.addEventListener("click", closeArrival);
+  replay.addEventListener("click", openArrival);
+  arrival.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); closeArrival(); return; }
+    if (event.key === "Tab") {
+      const controls = [back, next, skip].filter(control => !control.disabled);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+  });
+  next.focus();
+
   const tabs = [...document.querySelectorAll("[data-scene]")];
   const panels = [...document.querySelectorAll("[data-panel]")];
   function show(index) {
