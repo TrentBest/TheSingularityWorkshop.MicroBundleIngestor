@@ -104,7 +104,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 .arrival-progress span{width:30px;height:3px;border-radius:4px;background:#284452}
 .arrival-progress span.active{background:var(--cyan);box-shadow:0 0 12px #64e6dc88}
 .arrival-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}
-.arrival-controls button,.replay{border:1px solid #426b78;border-radius:999px;padding:10px 16px;background:#102b37;color:#eaffff;font:700 11px/1 inherit;cursor:pointer}
+.arrival-controls button,.replay{border:1px solid #426b78;border-radius:999px;padding:10px 16px;background:#102b37;color:#eaffff;font:inherit;font-size:11px;font-weight:700;line-height:1;cursor:pointer}
 .arrival-controls button.primary{background:#1b5558;border-color:#64c9bf}
 .arrival-controls button:disabled{opacity:.35;cursor:not-allowed}
 .arrival-controls button:focus-visible,.replay:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
@@ -124,7 +124,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 <section class="hero" aria-labelledby="page-title">
   <div class="hero-copy">
     <div class="eyebrow"><span class="pulse"></span> FORGE CORRIDOR · CONTRACT OBSERVATORY</div>
-    <h1 id="page-title">The contract is the signal.<br><span>The capability is what survives.</span></h1>
+    <h1 id="page-title" tabindex="-1">The contract is the signal.<br><span>The capability is what survives.</span></h1>
     <p class="lead">An external API arrives as a description of what is possible. The Ingestor distills that description into operations and ports that Forge can compose into an Experience.</p>
     <div class="hero-note"><b>INBOUND</b> OpenAPI / Swagger JSON <span aria-hidden="true">→</span> <b>OUTBOUND</b> reusable capability definition</div>
   </div>
