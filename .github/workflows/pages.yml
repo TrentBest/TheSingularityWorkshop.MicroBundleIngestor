@@ -63,6 +63,8 @@ jobs:
           python - <<'PY'
           import json
           import os
+          import re
+          import subprocess
           from html.parser import HTMLParser
           from pathlib import Path
 
@@ -72,6 +74,11 @@ jobs:
                   self.lang = False
                   self.h1 = 0
                   self.main = 0
+                  self.ids = set()
+                  self.arrival_dialog = False
+                  self.noscript = False
+                  self.in_script = False
+                  self.inline_scripts = []
               def handle_starttag(self, tag, attrs):
                   values = dict(attrs)
                   if tag == "html":
@@ -80,17 +87,55 @@ jobs:
                       self.h1 += 1
                   elif tag == "main":
                       self.main += 1
+                  if values.get("id"):
+                      self.ids.add(values["id"])
+                  if tag == "section" and values.get("id") == "arrival":
+                      self.arrival_dialog = values.get("role") == "dialog" and values.get("aria-modal") == "true"
+                  if tag == "noscript":
+                      self.noscript = True
+                  if tag == "script":
+                      self.in_script = True
+              def handle_endtag(self, tag):
+                  if tag == "script":
+                      self.in_script = False
+              def handle_data(self, data):
+                  if self.in_script:
+                      self.inline_scripts.append(data)
 
           page = Path("_site/index.html")
           if not page.is_file():
               raise SystemExit("FAIL: site/index.html is missing")
+          source = page.read_text(encoding="utf-8")
           audit = Audit()
-          audit.feed(page.read_text(encoding="utf-8"))
+          audit.feed(source)
           audit.close()
-          if not audit.lang or audit.h1 != 1 or audit.main != 1:
+
+          required_ids = {
+              "arrival-title", "arrival-copy", "arrival-progress",
+              "arrival-back", "arrival-next", "arrival-skip", "arrival-replay",
+              "page-title", "build-state", "build-link"
+          }
+          missing_ids = sorted(required_ids - audit.ids)
+          if not audit.lang or audit.h1 != 2 or audit.main != 1:
               raise SystemExit(
                   f"FAIL: HTML structure (lang={audit.lang}, h1={audit.h1}, main={audit.main})"
               )
+          if not audit.arrival_dialog or not audit.noscript or missing_ids:
+              raise SystemExit(
+                  f"FAIL: arrival contract (dialog={audit.arrival_dialog}, "
+                  f"noscript={audit.noscript}, missing_ids={missing_ids})"
+              )
+          inline_js = "\n".join(audit.inline_scripts)
+          if len(re.findall(r'^\\s*\\["', inline_js, re.MULTILINE)) != 5:
+              raise SystemExit("FAIL: arrival must contain exactly five authored beats")
+          if 'event.key === "Escape"' not in inline_js or "experience.inert = true" not in inline_js:
+              raise SystemExit("FAIL: arrival keyboard or focus isolation contract is missing")
+          if "@media(prefers-reduced-motion:reduce)" not in source:
+              raise SystemExit("FAIL: reduced-motion styling is missing")
+
+          script_path = Path("/tmp/microbundle-ingestor-pages.js")
+          script_path.write_text(inline_js, encoding="utf-8")
+          subprocess.run(["node", "--check", str(script_path)], check=True)
 
           record = {
               "schema": "microbundle-ingestor.pages-build.v1",
@@ -101,7 +146,14 @@ jobs:
               "runId": os.environ["RUN_ID"],
               "runAttempt": int(os.environ["RUN_ATTEMPT"]),
               "runUrl": f'{os.environ["SERVER_URL"]}/{os.environ["REPOSITORY"]}/actions/runs/{os.environ["RUN_ID"]}',
-              "validation": ["dotnet restore", "dotnet build --configuration Release", "dotnet test --configuration Release", "Pages HTML structure"],
+              "validation": [
+                  "dotnet restore",
+                  "dotnet build --configuration Release",
+                  "dotnet test --configuration Release",
+                  "Pages HTML structure",
+                  "five-beat arrival and accessibility hooks",
+                  "inline JavaScript syntax"
+              ],
               "result": "passed"
           }
           Path("_site/build.json").write_text(
