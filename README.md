@@ -151,7 +151,7 @@ The current development line includes:
 - canonical API definitions extracted from top-level paths, HTTP operations, path-item and operation-level parameters (including operation overrides), inline request bodies, and response declarations;
 - capability compilation: parameters and inline request bodies become input ports, while response status codes become output ports;
 - semantic port hints for geographic coordinates, locations, enumerations, and JSON request/response content;
-- explicit current parser limits: local `$ref` resolution and deep nested/array schema traversal are not implemented; request-body parsing currently supports inline request bodies and selects the first media type;
+- explicit current parser limits: one-hop local JSON Pointer references are resolved for parameters, request bodies, responses, and their immediate schemas; external/path-item/recursive references and deep nested/array schema traversal are not implemented; request-body parsing selects the first media type;
 - the MicroBundle Repository capability definition;
 - Forge-only repository Put policy metadata;
 - unit tests for successful and failed API ingestion, plus an end-to-end ingestion-to-capability pipeline assertion;
