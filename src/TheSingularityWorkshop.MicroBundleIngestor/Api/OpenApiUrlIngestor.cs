@@ -173,7 +173,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             if (!string.IsNullOrWhiteSpace(mediaType.Name))
             {
                 contentType = mediaType.Name;
-                if (mediaType.Value.TryGetProperty("schema", out var schema) &&
+                if (mediaType.Value.ValueKind == JsonValueKind.Object &&
+                    mediaType.Value.TryGetProperty("schema", out var schema) &&
                     ResolveLocalReference(root, schema) is { } resolvedSchema)
                     schemaType = GetString(resolvedSchema, "type");
             }
