@@ -161,6 +161,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
       <div class="port"><span>Operation</span><b>places.find</b></div>
       <div class="port"><span>Input port</span><b>latitude · geographic</b></div>
       <div class="port"><span>Input port</span><b>longitude · geographic</b></div>
+      <div class="port"><span>Input port</span><b>body · JSON (when declared)</b></div>
       <div class="port"><span>Output port</span><b>response · JSON</b></div>
       <div class="port"><span>Consumer</span><b>Forge composition</b></div>
       <p style="font-size:10px;color:#8faab2;margin:10px 0 0">Compiler rule: operation parameters and inline request bodies become input ports; declared responses become output ports. Latitude/longitude names receive the geographic-coordinate hint. This is the compiler mapping, not a captured runtime result.</p>
@@ -184,8 +185,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 <aside class="aside" aria-label="Readiness and next steps">
   <div><div class="eyebrow">TRUTH REGISTER</div><h3>What is real today?</h3><p>Evidence belongs to the repository that owns the implementation. A diagram is an explanation, not an integration test.</p></div>
   <div class="fact"><div class="fact-head">OpenAPI / Swagger intake <span class="pill live">Implemented</span></div><p>URL acquisition, JSON parsing, recognized-root checks, and API definition extraction.</p></div>
-  <div class="fact"><div class="fact-head">Capability compiler <span class="pill live">Implemented</span></div><p>Operations, operation-parameter input ports, response output ports, geographic/location/enum hints, and a separate Repository capability definition.</p></div>
-  <div class="fact"><div class="fact-head">Contract completeness <span class="pill partial">Partial</span></div><p>Current parser reads operation-level parameters and response media declarations. Path-level parameters, request bodies, $ref resolution, nested/array schema traversal, and richer validation are not implemented yet.</p></div>
+  <div class="fact"><div class="fact-head">Capability compiler <span class="pill live">Implemented</span></div><p>Operations, inherited parameter and inline-body input ports, response output ports, geographic/location/enum/JSON hints, and a separate Repository capability definition.</p></div>
+  <div class="fact"><div class="fact-head">Contract completeness <span class="pill partial">Partial</span></div><p>Current parser inherits path-item parameters and applies operation-level overrides; it parses inline request-body metadata and response media declarations. Local/external $ref resolution, nested/array schema traversal, and richer structural validation are not implemented yet.</p></div>
   <div class="fact"><div class="fact-head">Deterministic bundle artifact <span class="pill next">Planned</span></div><p>Artifact serialization and content hashing remain a future boundary; semantic identity and byte identity must stay distinct.</p></div>
   <div class="actions">
     <a class="action primary" href="https://github.com/TrentBest/TheSingularityWorkshop.FSM_COS">Enter Assembly Hall ↗</a>
