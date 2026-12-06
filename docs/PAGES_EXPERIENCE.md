@@ -1,0 +1,77 @@
+# Capability Intake — Pages Experience Contract
+
+## Destination identity
+
+**Destination:** Capability Intake / Contract Observatory  
+**Repository:** TheSingularityWorkshop.MicroBundleIngestor  
+**Narrative role:** The Contract Observatory receives an external API description, distills the supported contract into typed capability operations and ports, and hands the definition to Forge for composition.
+
+The repository is a domain destination in the shared Workshop universe, not a separate narrative authority. StoryBuilder owns the shared destination register, visitor continuity, and narrative canon. This repository owns the technical claims and evidence below.
+
+## Visitor journey
+
+The arrival is a silent, user-paced five-beat sequence:
+
+1. **Incoming signal** — an external contract arrives; it is not yet a capability.
+2. **The raw promise** — an API description is not a GUI, running workflow, or permission to act.
+3. **The Intake Chamber** — the Ingestor acquires and parses the supported contract subset.
+4. **The distillation** — declared operations become typed definitions and connectable ports.
+5. **The handoff** — the capability definition passes to Forge / FSM_COS; composition and execution belong downstream.
+
+Visitors can move backward and forward, skip the opening, or replay it. Escape skips the sequence. Focus remains inside the modal arrival while it is open and returns to the page heading when the visitor enters the Observatory. Reduced-motion preferences suppress decorative motion. If JavaScript is unavailable, the arrival overlay is hidden and the underlying experience remains available.
+
+After arrival, the Observatory presents three stations:
+
+- **Capture:** URL acquisition, JSON parsing, recognized-root checks, and the bounded OpenAPI/Swagger subset.
+- **Distill:** the source-backed mapping from API operations and declared inputs/outputs to capability ports and semantic hints.
+- **Hand off:** the explicit ownership boundary between Ingestor, Forge / FSM_COS, the Experience host, and trusted host policy.
+
+The JSON and capability diagrams are illustrative excerpts of the documented mapping. They are not output captured from a live parser invocation in the browser.
+
+## Truth and evidence rules
+
+The page distinguishes four categories:
+
+- **Implemented:** behavior present in the repository's current source and covered by tests.
+- **Partial:** a supported subset with known omissions.
+- **Planned:** work not represented as implemented.
+- **Illustrative:** a teaching diagram or browser-side explanation, not runtime telemetry.
+
+The page must not claim that it executes the .NET parser, calls an external API, creates a MicroBundle, composes an Experience, executes a workflow, or enforces credentials/network/authorization policy. Those responsibilities are not implemented by this browser page.
+
+The current parser supports URL acquisition through an injected \`HttpClient\`, OpenAPI/Swagger root recognition, path-item and operation parameters with operation-level overrides, inline OpenAPI request-body metadata, response declarations, and one-hop local JSON Pointer resolution for parameters, request bodies, responses, and their immediate schemas. Structural tolerance is bounded. External/path-item/recursive references, nested/array schema traversal, richer structural validation, and deliberate multi-media selection remain outside the current contract. See [the OpenAPI ingestion theory](theory/OPENAPI-INGESTION.md) for the detailed source-backed subset and security boundary.
+
+## Ownership and handoff
+
+| Concern | Owner |
+|---|---|
+| URL acquisition, bounded contract parsing, typed API definitions, capability compilation, parser/compiler tests | MicroBundle Ingestor |
+| Experience composition, presentation selection, and port wiring | Forge |
+| MicroBundle composition | FSM_COS |
+| Workflow execution | FSM_Execution and registered runtime handlers |
+| Network policy, credentials, identity, authorization, and effects | Trusted host/runtime boundary |
+| Shared narrative canon, destination register, and cross-repository continuity | StoryBuilder |
+| CI evidence and governed Pages publication boundary | CiAi reusable workflow, invoked by this repository's Pages workflow |
+
+A link or destination record is navigation, not proof of a runtime integration.
+
+## Build provenance and publication
+
+The Pages workflow builds and tests the .NET 10 solution, validates the static experience structure and its inline JavaScript, writes \`build.json\` with the exact source SHA and workflow run, then uploads the validated Pages artifact.
+
+Publication is separate from validation. The deploy job runs only when either:
+
+- a human dispatches the workflow on \`development\` with \`deploy=true\`; or
+- a push to \`development\` has \`[deploy-pages]\` in its commit message.
+
+A green build, validated artifact, StoryBuilder destination record, or public repository does not itself authorize publication. Do not describe a new source revision as live until a separately authorized deployment succeeds and the public route is checked.
+
+## Source map
+
+- [OpenApiUrlIngestor](../src/TheSingularityWorkshop.MicroBundleIngestor/Api/OpenApiUrlIngestor.cs)
+- [CapabilityCompiler](../src/TheSingularityWorkshop.MicroBundleIngestor/Capabilities/CapabilityCompiler.cs)
+- [API intermediate model](../src/TheSingularityWorkshop.MicroBundleIngestor/Api/ApiExperienceDefinition.cs)
+- [Pages source](../site/index.html)
+- [Pages workflow](../.github/workflows/pages.yml)
+- [OpenAPI ingestion theory](theory/OPENAPI-INGESTION.md)
+- [Shared StoryBuilder coordination](https://github.com/TrentBest/StoryBuilder/issues/21)
