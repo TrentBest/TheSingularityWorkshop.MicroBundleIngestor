@@ -115,7 +115,23 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
 </style>
 </head>
 <body>
-<div class="shell">
+<noscript><style>.arrival{display:none!important}</style></noscript>
+<section class="arrival" id="arrival" role="dialog" aria-modal="true" aria-labelledby="arrival-title" aria-describedby="arrival-copy">
+  <div class="arrival-content" id="arrival-content" aria-live="polite" aria-atomic="true">
+    <div class="arrival-glyph" aria-hidden="true"><span>⌁</span></div>
+    <div class="arrival-count" id="arrival-count">01 / 05</div>
+    <div class="arrival-kicker" id="arrival-kicker">INCOMING SIGNAL</div>
+    <h1 class="arrival-title" id="arrival-title">A signal has crossed the boundary.</h1>
+    <p class="arrival-copy" id="arrival-copy">An external contract has arrived at the Workshop. It describes possibility, but it is not yet a capability.</p>
+    <div class="arrival-progress" id="arrival-progress" aria-hidden="true"><span class="active"></span><span></span><span></span><span></span><span></span></div>
+    <div class="arrival-controls">
+      <button type="button" id="arrival-back" disabled>Back</button>
+      <button type="button" class="primary" id="arrival-next">Continue</button>
+      <button type="button" class="skip" id="arrival-skip">Skip opening</button>
+    </div>
+  </div>
+</section>
+<div class="shell" id="experience">
 <header class="topbar">
   <div class="brand"><div class="mark" aria-hidden="true">⌁</div><div><small>THE SINGULARITY WORKSHOP</small><strong>CAPABILITY INTAKE / MICRO BUNDLE INGESTOR</strong></div></div>
   <nav class="toplinks" aria-label="Workshop navigation"><button class="replay" type="button" id="arrival-replay">Replay arrival</button><a href="https://trentbest.github.io/StoryBuilder/">Workshop archive</a><a href="https://github.com/TrentBest/StoryBuilder/issues/21">Shared journey</a><a href="https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor">Source repository ↗</a></nav>
@@ -237,6 +253,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;color:#b9e5dd;fo
   const next = document.getElementById("arrival-next");
   const skip = document.getElementById("arrival-skip");
   const replay = document.getElementById("arrival-replay");
+  experience.inert = true;
   const beats = [
     ["INCOMING SIGNAL","A signal has crossed the boundary.","An external contract has arrived at the Workshop. It describes possibility, but it is not yet a capability."],
     ["THE RAW PROMISE","A description is not an Experience.","Paths, operations, parameters, and responses are evidence about an API—not a user interface, a running workflow, or permission to act."],
