@@ -242,8 +242,10 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
 
             if (current.ValueKind == JsonValueKind.Object)
             {
-                if (!current.TryGetProperty(segment, out current))
+                if (!current.TryGetProperty(segment, out var next))
                     return null;
+
+                current = next;
             }
             else if (current.ValueKind == JsonValueKind.Array &&
                      int.TryParse(segment, out var index) &&
