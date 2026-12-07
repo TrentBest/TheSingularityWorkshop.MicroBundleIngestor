@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using TheSingularityWorkshop.MicroBundleIngestor.Api;
 
 namespace TheSingularityWorkshop.MicroBundleIngestor.Capabilities;
 
@@ -37,7 +38,8 @@ public sealed record CapabilityPortDefinition(
     [property: JsonPropertyName("valueType")] string ValueType,
     [property: JsonPropertyName("required")] bool Required,
     [property: JsonPropertyName("semanticType")] string? SemanticType,
-    [property: JsonPropertyName("allowedValues")] IReadOnlyList<string> AllowedValues);
+    [property: JsonPropertyName("allowedValues")] IReadOnlyList<string> AllowedValues,
+    [property: JsonPropertyName("schema")] ApiSchemaDefinition? Schema = null);
 
 public sealed record CapabilityAccessPolicy(
     [property: JsonPropertyName("consumer")] string Consumer,
