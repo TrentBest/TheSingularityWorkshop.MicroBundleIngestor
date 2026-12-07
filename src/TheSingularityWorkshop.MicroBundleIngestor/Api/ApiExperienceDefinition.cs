@@ -60,7 +60,10 @@ public sealed record ApiSchemaDefinition(
     [property: JsonPropertyName("maxLength")] int? MaxLength,
     [property: JsonPropertyName("minItems")] int? MinItems,
     [property: JsonPropertyName("maxItems")] int? MaxItems,
-    [property: JsonPropertyName("required")] IReadOnlyList<string> RequiredProperties);
+    [property: JsonPropertyName("required")] IReadOnlyList<string> RequiredProperties,
+    [property: JsonPropertyName("pattern")] string? Pattern = null,
+    [property: JsonPropertyName("minProperties")] int? MinProperties = null,
+    [property: JsonPropertyName("maxProperties")] int? MaxProperties = null);
 
 public sealed record ApiSchemaPropertyDefinition(
     [property: JsonPropertyName("name")] string Name,
