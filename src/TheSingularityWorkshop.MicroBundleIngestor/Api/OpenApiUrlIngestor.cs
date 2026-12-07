@@ -4,6 +4,8 @@ namespace TheSingularityWorkshop.MicroBundleIngestor.Api;
 
 public sealed class OpenApiUrlIngestor(HttpClient httpClient)
 {
+    private const int MaximumSchemaDepth = 3;
+
     public async Task<ApiExperienceDefinition> IngestAsync(
         Uri sourceUrl,
         CancellationToken cancellationToken = default)
@@ -96,10 +98,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         JsonElement operation)
     {
         var parameters = new List<ApiParameterDefinition>();
-
         AddParameters(root, path, parameters);
         AddParameters(root, operation, parameters);
-
         return parameters;
     }
 
@@ -123,17 +123,12 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(location))
                 continue;
 
-            var schemaType = parameter.TryGetProperty("schema", out var schema)
-                ? ResolveLocalReference(root, schema) is { } resolvedSchema
-                    ? GetString(resolvedSchema, "type")
-                    : null
-                : GetString(parameter, "type");
+            ApiSchemaDefinition? schemaDefinition = null;
+            if (parameter.TryGetProperty("schema", out var schemaElement))
+                schemaDefinition = ParseSchema(root, schemaElement);
 
-            var allowedValues = parameter.TryGetProperty("schema", out var parameterSchema)
-                ? ResolveLocalReference(root, parameterSchema) is { } resolvedParameterSchema
-                    ? ParseEnum(resolvedParameterSchema)
-                    : []
-                : ParseEnum(parameter);
+            var schemaType = schemaDefinition?.Type ?? GetString(parameter, "type");
+            var allowedValues = schemaDefinition?.AllowedValues ?? ParseEnum(parameter);
 
             var definition = new ApiParameterDefinition(
                 name,
@@ -141,7 +136,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                 GetBoolean(parameter, "required"),
                 schemaType,
                 GetString(parameter, "description"),
-                allowedValues);
+                allowedValues,
+                schemaDefinition);
 
             var existingIndex = parameters.FindIndex(existing =>
                 string.Equals(existing.Name, name, StringComparison.Ordinal) &&
@@ -164,7 +160,7 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             return null;
 
         string? contentType = null;
-        string? schemaType = null;
+        ApiSchemaDefinition? schemaDefinition = null;
 
         if (requestBody.TryGetProperty("content", out var content) &&
             content.ValueKind == JsonValueKind.Object)
@@ -174,9 +170,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             {
                 contentType = mediaType.Name;
                 if (mediaType.Value.ValueKind == JsonValueKind.Object &&
-                    mediaType.Value.TryGetProperty("schema", out var schema) &&
-                    ResolveLocalReference(root, schema) is { } resolvedSchema)
-                    schemaType = GetString(resolvedSchema, "type");
+                    mediaType.Value.TryGetProperty("schema", out var schema))
+                    schemaDefinition = ParseSchema(root, schema);
             }
         }
 
@@ -184,7 +179,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             GetBoolean(requestBody, "required"),
             GetString(requestBody, "description"),
             contentType,
-            schemaType);
+            schemaDefinition?.Type,
+            schemaDefinition);
     }
 
     private static IReadOnlyList<ApiResponseDefinition> ParseResponses(JsonElement root, JsonElement operation)
@@ -201,8 +197,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             if (resolvedResponse is not { ValueKind: JsonValueKind.Object } responseObject)
                 continue;
 
-            string? schemaType = null;
             string? contentType = null;
+            ApiSchemaDefinition? schemaDefinition = null;
 
             if (responseObject.TryGetProperty("content", out var content) &&
                 content.ValueKind == JsonValueKind.Object)
@@ -212,20 +208,65 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                 {
                     contentType = mediaType.Name;
                     if (mediaType.Value.ValueKind == JsonValueKind.Object &&
-                        mediaType.Value.TryGetProperty("schema", out var schema) &&
-                        ResolveLocalReference(root, schema) is { } resolvedSchema)
-                        schemaType = GetString(resolvedSchema, "type");
+                        mediaType.Value.TryGetProperty("schema", out var schema))
+                        schemaDefinition = ParseSchema(root, schema);
                 }
             }
 
             definitions.Add(new ApiResponseDefinition(
                 response.Name,
                 GetString(responseObject, "description"),
-                schemaType,
-                contentType));
+                schemaDefinition?.Type,
+                contentType,
+                schemaDefinition));
         }
 
         return definitions;
+    }
+
+    private static ApiSchemaDefinition? ParseSchema(
+        JsonElement root,
+        JsonElement schemaElement,
+        int depth = 0)
+    {
+        var resolved = ResolveLocalReference(root, schemaElement);
+        if (resolved is not { ValueKind: JsonValueKind.Object } schema)
+            return null;
+
+        var properties = new List<ApiSchemaPropertyDefinition>();
+        ApiSchemaDefinition? items = null;
+
+        if (depth < MaximumSchemaDepth)
+        {
+            if (schema.TryGetProperty("properties", out var propertyObject) &&
+                propertyObject.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in propertyObject.EnumerateObject())
+                {
+                    var propertySchema = ParseSchema(root, property.Value, depth + 1);
+                    if (propertySchema is not null)
+                        properties.Add(new ApiSchemaPropertyDefinition(property.Name, propertySchema));
+                }
+            }
+
+            if (schema.TryGetProperty("items", out var itemSchema))
+                items = ParseSchema(root, itemSchema, depth + 1);
+        }
+
+        return new ApiSchemaDefinition(
+            GetString(schema, "type"),
+            GetString(schema, "format"),
+            GetBoolean(schema, "nullable"),
+            ParseEnum(schema),
+            properties,
+            items,
+            GetDecimal(schema, "minimum"),
+            GetDecimal(schema, "maximum"),
+            GetInteger(schema, "minLength"),
+            GetInteger(schema, "maxLength"),
+            GetInteger(schema, "minItems"),
+            GetInteger(schema, "maxItems"),
+            ParseStringArray(schema, "required"));
     }
 
     private static JsonElement? ResolveLocalReference(JsonElement root, JsonElement element)
@@ -252,7 +293,6 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             {
                 if (!current.TryGetProperty(segment, out var next))
                     return null;
-
                 current = next;
             }
             else if (current.ValueKind == JsonValueKind.Array &&
@@ -283,6 +323,35 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             .Select(value => value.GetString()!)
             .ToArray();
     }
+
+    private static IReadOnlyList<string> ParseStringArray(JsonElement element, string propertyName)
+    {
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty(propertyName, out var values) ||
+            values.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return values.EnumerateArray()
+            .Where(value => value.ValueKind == JsonValueKind.String)
+            .Select(value => value.GetString()!)
+            .ToArray();
+    }
+
+    private static decimal? GetDecimal(JsonElement element, string propertyName) =>
+        element.ValueKind == JsonValueKind.Object &&
+        element.TryGetProperty(propertyName, out var value) &&
+        value.ValueKind == JsonValueKind.Number &&
+        value.TryGetDecimal(out var number)
+            ? number
+            : null;
+
+    private static int? GetInteger(JsonElement element, string propertyName) =>
+        element.ValueKind == JsonValueKind.Object &&
+        element.TryGetProperty(propertyName, out var value) &&
+        value.ValueKind == JsonValueKind.Number &&
+        value.TryGetInt32(out var number)
+            ? number
+            : null;
 
     private static bool IsHttpMethod(string name) =>
         name.Equals("get", StringComparison.OrdinalIgnoreCase) ||
