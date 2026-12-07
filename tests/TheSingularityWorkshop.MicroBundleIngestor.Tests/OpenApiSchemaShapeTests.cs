@@ -80,12 +80,12 @@ public sealed class OpenApiSchemaShapeTests
         Assert.Equal("object", body.Schema.Type);
         Assert.Equal(["name", "coordinates"], body.Schema.RequiredProperties);
 
-        var name = Assert.Single(body.Schema.Properties.Where(property => property.Name == "name"));
+        var name = Assert.Single(body.Schema.Properties, property => property.Name == "name");
         Assert.Equal("slug", name.Schema.Format);
         Assert.Equal(2, name.Schema.MinLength);
         Assert.Equal(64, name.Schema.MaxLength);
 
-        var coordinates = Assert.Single(body.Schema.Properties.Where(property => property.Name == "coordinates"));
+        var coordinates = Assert.Single(body.Schema.Properties, property => property.Name == "coordinates");
         Assert.Equal("array", coordinates.Schema.Type);
         Assert.Equal(2, coordinates.Schema.MinItems);
         Assert.Equal(2, coordinates.Schema.MaxItems);
@@ -146,7 +146,7 @@ public sealed class OpenApiSchemaShapeTests
 
         var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
         Assert.NotNull(schema.Properties.Single().Schema.Properties.Single().Schema);
-        Assert.Empty(schema.Properties.Single().Schema.Properties.Single().Schema.Properties);
+        Assert.Empty(schema.Properties.Single().Schema.Properties.Single().Schema.Properties.Single().Schema.Properties);
     }
 
     private sealed class StubHandler(string body) : HttpMessageHandler
