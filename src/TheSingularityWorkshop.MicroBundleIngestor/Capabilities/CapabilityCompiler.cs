@@ -18,7 +18,8 @@ public static class CapabilityCompiler
                         parameter.SchemaType ?? "string",
                         parameter.Required,
                         InferSemanticType(parameter),
-                        parameter.AllowedValues))
+                        parameter.AllowedValues,
+                        parameter.Schema))
                     .ToList();
 
                 if (operation.RequestBody is { } requestBody)
@@ -29,7 +30,8 @@ public static class CapabilityCompiler
                         requestBody.SchemaType ?? "unknown",
                         requestBody.Required,
                         InferRequestBodySemanticType(requestBody),
-                        []));
+                        requestBody.Schema?.AllowedValues ?? [],
+                        requestBody.Schema));
                 }
 
                 var outputs = operation.Responses
@@ -39,7 +41,8 @@ public static class CapabilityCompiler
                         response.SchemaType ?? "unknown",
                         false,
                         InferResponseSemanticType(response),
-                        []))
+                        response.Schema?.AllowedValues ?? [],
+                        response.Schema))
                     .ToArray();
 
                 return new CapabilityOperationDefinition(
