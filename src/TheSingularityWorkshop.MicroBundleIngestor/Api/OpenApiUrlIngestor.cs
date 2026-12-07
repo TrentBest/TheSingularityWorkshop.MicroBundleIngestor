@@ -266,7 +266,10 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             GetInteger(schema, "maxLength"),
             GetInteger(schema, "minItems"),
             GetInteger(schema, "maxItems"),
-            ParseStringArray(schema, "required"));
+            ParseStringArray(schema, "required"),
+            GetString(schema, "pattern"),
+            GetInteger(schema, "minProperties"),
+            GetInteger(schema, "maxProperties"));
     }
 
     private static JsonElement? ResolveLocalReference(JsonElement root, JsonElement element)
