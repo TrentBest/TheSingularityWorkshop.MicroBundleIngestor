@@ -30,16 +30,38 @@ public sealed record ApiParameterDefinition(
     [property: JsonPropertyName("required")] bool Required,
     [property: JsonPropertyName("schema")] string? SchemaType,
     [property: JsonPropertyName("description")] string? Description,
-    [property: JsonPropertyName("enum")] IReadOnlyList<string> AllowedValues);
+    [property: JsonPropertyName("enum")] IReadOnlyList<string> AllowedValues,
+    [property: JsonPropertyName("schemaShape")] ApiSchemaDefinition? Schema = null);
 
 public sealed record ApiRequestBodyDefinition(
     [property: JsonPropertyName("required")] bool Required,
     [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("contentType")] string? ContentType,
-    [property: JsonPropertyName("schema")] string? SchemaType);
+    [property: JsonPropertyName("schema")] string? SchemaType,
+    [property: JsonPropertyName("schemaShape")] ApiSchemaDefinition? Schema = null);
 
 public sealed record ApiResponseDefinition(
     [property: JsonPropertyName("statusCode")] string StatusCode,
     [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("schema")] string? SchemaType,
-    [property: JsonPropertyName("contentType")] string? ContentType);
+    [property: JsonPropertyName("contentType")] string? ContentType,
+    [property: JsonPropertyName("schemaShape")] ApiSchemaDefinition? Schema = null);
+
+public sealed record ApiSchemaDefinition(
+    [property: JsonPropertyName("type")] string? Type,
+    [property: JsonPropertyName("format")] string? Format,
+    [property: JsonPropertyName("nullable")] bool Nullable,
+    [property: JsonPropertyName("enum")] IReadOnlyList<string> AllowedValues,
+    [property: JsonPropertyName("properties")] IReadOnlyList<ApiSchemaPropertyDefinition> Properties,
+    [property: JsonPropertyName("items")] ApiSchemaDefinition? Items,
+    [property: JsonPropertyName("minimum")] decimal? Minimum,
+    [property: JsonPropertyName("maximum")] decimal? Maximum,
+    [property: JsonPropertyName("minLength")] int? MinLength,
+    [property: JsonPropertyName("maxLength")] int? MaxLength,
+    [property: JsonPropertyName("minItems")] int? MinItems,
+    [property: JsonPropertyName("maxItems")] int? MaxItems,
+    [property: JsonPropertyName("required")] IReadOnlyList<string> RequiredProperties);
+
+public sealed record ApiSchemaPropertyDefinition(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("schema")] ApiSchemaDefinition Schema);
