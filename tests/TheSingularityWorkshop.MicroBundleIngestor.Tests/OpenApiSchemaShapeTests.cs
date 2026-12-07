@@ -25,11 +25,14 @@ public sealed class OpenApiSchemaShapeTests
                     "application/json": {
                       "schema": {
                         "type": "object",
+                        "minProperties": 1,
+                        "maxProperties": 8,
                         "required": [ "name", "coordinates" ],
                         "properties": {
                           "name": {
                             "type": "string",
                             "format": "slug",
+                            "pattern": "^[a-z0-9-]+$",
                             "minLength": 2,
                             "maxLength": 64
                           },
@@ -79,9 +82,12 @@ public sealed class OpenApiSchemaShapeTests
         Assert.NotNull(body.Schema);
         Assert.Equal("object", body.Schema.Type);
         Assert.Equal(["name", "coordinates"], body.Schema.RequiredProperties);
+        Assert.Equal(1, body.Schema.MinProperties);
+        Assert.Equal(8, body.Schema.MaxProperties);
 
         var name = Assert.Single(body.Schema.Properties, property => property.Name == "name");
         Assert.Equal("slug", name.Schema.Format);
+        Assert.Equal("^[a-z0-9-]+$", name.Schema.Pattern);
         Assert.Equal(2, name.Schema.MinLength);
         Assert.Equal(64, name.Schema.MaxLength);
 
