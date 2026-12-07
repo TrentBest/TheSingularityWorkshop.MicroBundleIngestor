@@ -104,6 +104,9 @@ public sealed class OpenApiSchemaShapeTests
         var compiledBody = Assert.Single(capability.Operations).Inputs.Single(port => port.Name == "body");
         Assert.NotNull(compiledBody.Schema);
         Assert.Equal("object", compiledBody.Schema.Type);
+        Assert.Equal("^[a-z0-9-]+$", compiledBody.Schema.Pattern);
+        Assert.Equal(1, compiledBody.Schema.MinProperties);
+        Assert.Equal(8, compiledBody.Schema.MaxProperties);
         Assert.Equal("uuid", Assert.Single(Assert.Single(capability.Operations).Outputs).Schema!.Properties.Single().Schema.Format);
     }
 
