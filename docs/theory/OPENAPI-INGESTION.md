@@ -77,7 +77,7 @@ Each operation currently carries:
 - request-body metadata (required flag, description, first media type, and shallow schema type), when an inline request body is present;
 - responses.
 
-A parameter records its name, location, required flag, description, and a bounded schema shape. Request bodies remain separate from ordinary parameters and retain required/description plus the first media type and its schema shape. Responses retain their status-code key, description, first discovered media type, and schema shape. The schema shape includes type, format, nullable, string enum values, object properties, array items, numeric minimum/maximum, string minLength/maxLength, array minItems/maxItems, and required property names. Object-property and array-item expansion stops at a maximum depth of three; the root schema is depth zero.
+A parameter records its name, location, required flag, description, and a bounded schema shape. Request bodies remain separate from ordinary parameters and retain required/description plus the first media type and its schema shape. Responses retain their status-code key, description, first discovered media type, and schema shape. The schema shape includes type, format, nullable, string enum values, object properties, array items, numeric minimum/maximum, string minLength/maxLength, string patterns, array minItems/maxItems, object minProperties/maxProperties, and required property names. Object-property and array-item expansion stops at a maximum depth of three; the root schema is depth zero.
 
 This representation intentionally does not expose raw JSON nodes to the capability compiler. The compiler consumes the typed records instead of depending directly on the OpenAPI document structure.
 
@@ -140,7 +140,7 @@ The current parser is a narrow first adapter, not a complete OpenAPI implementat
 
 - external `$ref` resolution, recursive/circular reference traversal, and path-item references;
 - references that require more than one local JSON Pointer dereference;
-- schema composition keywords (`allOf`, `oneOf`, `anyOf`, `not`), pattern/property-count constraints, discriminator behavior, and schema dialect differences;
+- schema composition keywords (`allOf`, `oneOf`, `anyOf`, `not`), discriminator behavior, and schema dialect differences;
 - schema expansion deeper than three nested property/item levels;
 - non-string enum values;
 - security schemes, OAuth flows, API keys, and credential requirements;
