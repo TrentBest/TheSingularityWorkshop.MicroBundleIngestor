@@ -140,10 +140,11 @@ The current parser is a narrow first adapter, not a complete OpenAPI implementat
 
 - external `$ref` resolution, recursive/circular reference traversal, and path-item references;
 - references that require more than one local JSON Pointer dereference;
-- schema composition keywords (`allOf`, `oneOf`, `anyOf`, `not`), pattern/property-count constraints, discriminator behavior, and schema dialect differences;\n- schema expansion deeper than three nested property/item levels;\n- non-string enum values;
+- schema composition keywords (`allOf`, `oneOf`, `anyOf`, `not`), pattern/property-count constraints, discriminator behavior, and schema dialect differences;
+- schema expansion deeper than three nested property/item levels;
+- non-string enum values;
 - security schemes, OAuth flows, API keys, and credential requirements;
 - links, callbacks, webhooks, and server-variable expansion;
-- non-string enum values;
 - a deliberate selection policy for multiple request-body or response media types (the current parser takes the first media type);
 - validation of the OpenAPI/Swagger version value beyond checking that the corresponding root property exists.
 
