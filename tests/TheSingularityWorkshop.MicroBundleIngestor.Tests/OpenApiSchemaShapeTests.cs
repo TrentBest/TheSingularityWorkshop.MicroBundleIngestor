@@ -165,7 +165,7 @@ public sealed class OpenApiSchemaShapeTests
     {
         const string json = """
         {
-          "openapi": "3.0.3",
+          "openapi": "3.1.0",
           "info": { "title": "Schema Composition API" },
           "paths": {
             "/records": {
