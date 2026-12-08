@@ -240,6 +240,9 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         IReadOnlyList<ApiSchemaDefinition>? oneOf = null;
         IReadOnlyList<ApiSchemaDefinition>? anyOf = null;
         ApiSchemaDefinition? not = null;
+        ApiSchemaDefinition? additionalPropertiesSchema = null;
+        var additionalPropertiesAllowed = ParseAdditionalProperties(root, schema, depth, out additionalPropertiesSchema);
+        var discriminator = ParseDiscriminator(schema);
 
         if (depth < MaximumSchemaDepth)
         {
@@ -285,7 +288,10 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             allOf,
             oneOf,
             anyOf,
-            not);
+            not,
+            additionalPropertiesAllowed,
+            additionalPropertiesSchema,
+            discriminator);
     }
 
     private static IReadOnlyList<ApiSchemaDefinition>? ParseSchemaArray(
@@ -303,6 +309,55 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             .Where(item => item is not null)
             .Select(item => item!)
             .ToArray();
+    }
+
+    private static bool? ParseAdditionalProperties(
+        JsonElement root,
+        JsonElement schema,
+        int depth,
+        out ApiSchemaDefinition? additionalPropertiesSchema)
+    {
+        additionalPropertiesSchema = null;
+        if (!schema.TryGetProperty("additionalProperties", out var value))
+            return null;
+
+        if (value.ValueKind == JsonValueKind.True)
+            return true;
+        if (value.ValueKind == JsonValueKind.False)
+            return false;
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            if (depth < MaximumSchemaDepth)
+                additionalPropertiesSchema = ParseSchema(root, value, depth + 1);
+            return null;
+        }
+
+        return null;
+    }
+
+    private static ApiDiscriminatorDefinition? ParseDiscriminator(JsonElement schema)
+    {
+        if (!schema.TryGetProperty("discriminator", out var value) ||
+            value.ValueKind != JsonValueKind.Object)
+            return null;
+
+        var propertyName = GetString(value, "propertyName");
+        if (string.IsNullOrWhiteSpace(propertyName))
+            return null;
+
+        var mapping = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (value.TryGetProperty("mapping", out var mappingElement) &&
+            mappingElement.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var entry in mappingElement.EnumerateObject())
+            {
+                if (entry.Value.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(entry.Value.GetString()))
+                    mapping[entry.Name] = entry.Value.GetString()!;
+            }
+        }
+
+        return new ApiDiscriminatorDefinition(propertyName, mapping);
     }
 
     private static IReadOnlyList<JsonElement> ParseEnumValues(JsonElement element)
