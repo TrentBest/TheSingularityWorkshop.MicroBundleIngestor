@@ -281,6 +281,53 @@ public sealed class OpenApiSchemaShapeTests
         Assert.Equal(2, compiledSchema.Discriminator.Mapping.Count);
     }
 
+    [Fact]
+    public async Task IngestAndCompile_PreservesOpenApi31TypeUnionsAndExclusiveBounds()
+    {
+        const string json = """
+        {
+          "openapi": "3.1.0",
+          "info": { "title": "JSON Schema 2020-12 API" },
+          "paths": {
+            "/values": {
+              "post": {
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": [ "string", "null" ],
+                        "exclusiveMinimum": 2.5,
+                        "exclusiveMaximum": 99.5
+                      }
+                    }
+                  }
+                },
+                "responses": { "204": { "description": "No content" } }
+              }
+            }
+          }
+        }
+        """;
+
+        using var client = new HttpClient(new StubHandler(json));
+        var api = await new OpenApiUrlIngestor(client)
+            .IngestAsync(new Uri("https://example.test/openapi.json"));
+
+        var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
+        Assert.Equal("string", schema.Type);
+        Assert.Equal(new[] { "string", "null" }, schema.Types);
+        Assert.True(schema.Nullable);
+        Assert.Equal(2.5m, schema.ExclusiveMinimum);
+        Assert.Equal(99.5m, schema.ExclusiveMaximum);
+
+        var compiled = CapabilityCompiler.Compile(api);
+        var compiledSchema = Assert.Single(compiled.Operations).Inputs.Single(port => port.Name == "body").Schema!;
+        Assert.Equal(new[] { "string", "null" }, compiledSchema.Types);
+        Assert.True(compiledSchema.Nullable);
+        Assert.Equal(2.5m, compiledSchema.ExclusiveMinimum);
+        Assert.Equal(99.5m, compiledSchema.ExclusiveMaximum);
+    }
+
     private sealed class StubHandler(string body) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
