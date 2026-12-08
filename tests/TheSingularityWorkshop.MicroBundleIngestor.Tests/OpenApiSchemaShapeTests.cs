@@ -224,6 +224,63 @@ public sealed class OpenApiSchemaShapeTests
         Assert.Equal("string", compiledSchema.Not!.Type);
     }
 
+    [Fact]
+    public async Task IngestAndCompile_PreservesAdditionalPropertiesAndDiscriminatorMetadata()
+    {
+        const string json = """
+        {
+          "openapi": "3.1.0",
+          "info": { "title": "Extensible Events API" },
+          "paths": {
+            "/events": {
+              "post": {
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string",
+                          "maxLength": 128
+                        },
+                        "discriminator": {
+                          "propertyName": "eventType",
+                          "mapping": {
+                            "created": "#/components/schemas/CreatedEvent",
+                            "deleted": "https://schemas.example.test/DeletedEvent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "responses": { "204": { "description": "No content" } }
+              }
+            }
+          }
+        }
+        """;
+
+        using var client = new HttpClient(new StubHandler(json));
+        var api = await new OpenApiUrlIngestor(client)
+            .IngestAsync(new Uri("https://example.test/openapi.json"));
+
+        var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
+        Assert.Null(schema.AdditionalPropertiesAllowed);
+        Assert.NotNull(schema.AdditionalPropertiesSchema);
+        Assert.Equal("string", schema.AdditionalPropertiesSchema.Type);
+        Assert.Equal(128, schema.AdditionalPropertiesSchema.MaxLength);
+        Assert.Equal("eventType", schema.Discriminator!.PropertyName);
+        Assert.Equal("#/components/schemas/CreatedEvent", schema.Discriminator.Mapping["created"]);
+        Assert.Equal("https://schemas.example.test/DeletedEvent", schema.Discriminator.Mapping["deleted"]);
+
+        var capability = CapabilityCompiler.Compile(api);
+        var compiledSchema = Assert.Single(capability.Operations).Inputs.Single(port => port.Name == "body").Schema!;
+        Assert.Equal("string", compiledSchema.AdditionalPropertiesSchema!.Type);
+        Assert.Equal("eventType", compiledSchema.Discriminator!.PropertyName);
+        Assert.Equal(2, compiledSchema.Discriminator.Mapping.Count);
+    }
+
     private sealed class StubHandler(string body) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
