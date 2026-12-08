@@ -236,6 +236,11 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         var properties = new List<ApiSchemaPropertyDefinition>();
         ApiSchemaDefinition? items = null;
 
+        IReadOnlyList<ApiSchemaDefinition>? allOf = null;
+        IReadOnlyList<ApiSchemaDefinition>? oneOf = null;
+        IReadOnlyList<ApiSchemaDefinition>? anyOf = null;
+        ApiSchemaDefinition? not = null;
+
         if (depth < MaximumSchemaDepth)
         {
             if (schema.TryGetProperty("properties", out var propertyObject) &&
@@ -251,6 +256,12 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
 
             if (schema.TryGetProperty("items", out var itemSchema))
                 items = ParseSchema(root, itemSchema, depth + 1);
+
+            allOf = ParseSchemaArray(root, schema, "allOf", depth + 1);
+            oneOf = ParseSchemaArray(root, schema, "oneOf", depth + 1);
+            anyOf = ParseSchemaArray(root, schema, "anyOf", depth + 1);
+            if (schema.TryGetProperty("not", out var notSchema))
+                not = ParseSchema(root, notSchema, depth + 1);
         }
 
         return new ApiSchemaDefinition(
@@ -269,7 +280,41 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             ParseStringArray(schema, "required"),
             GetString(schema, "pattern"),
             GetInteger(schema, "minProperties"),
-            GetInteger(schema, "maxProperties"));
+            GetInteger(schema, "maxProperties"),
+            ParseEnumValues(schema),
+            allOf,
+            oneOf,
+            anyOf,
+            not);
+    }
+
+    private static IReadOnlyList<ApiSchemaDefinition>? ParseSchemaArray(
+        JsonElement root,
+        JsonElement schema,
+        string propertyName,
+        int depth)
+    {
+        if (!schema.TryGetProperty(propertyName, out var schemas) ||
+            schemas.ValueKind != JsonValueKind.Array)
+            return null;
+
+        return schemas.EnumerateArray()
+            .Select(item => ParseSchema(root, item, depth))
+            .Where(item => item is not null)
+            .Select(item => item!)
+            .ToArray();
+    }
+
+    private static IReadOnlyList<JsonElement> ParseEnumValues(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty("enum", out var values) ||
+            values.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return values.EnumerateArray()
+            .Select(value => value.Clone())
+            .ToArray();
     }
 
     private static JsonElement? ResolveLocalReference(JsonElement root, JsonElement element)
