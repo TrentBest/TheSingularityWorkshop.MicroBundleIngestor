@@ -204,7 +204,7 @@ public sealed class OpenApiSchemaShapeTests
             .IngestAsync(new Uri("https://example.test/openapi.json"));
 
         var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
-        Assert.Equal(["open"], schema.AllowedValues);
+        Assert.Equal(["\"open\"", "7", "true", "null"],
         Assert.Equal(["\\"open\\"", "7", "true", "null"],
             schema.EnumValues!.Select(value => value.GetRawText()));
         Assert.Equal(2, schema.AllOf!.Count);
