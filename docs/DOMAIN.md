@@ -140,7 +140,7 @@ capability + semantic hints
      Experience
 ~~~
 
-The Ingestor supplies facts and hints, including a bounded schema shape (type, format, nullable, string enum values, object properties, array items, selected numeric/string/array/object-count constraints, string patterns, and required property names). Schema expansion is capped at three nested property/item levels. Forge remains responsible for composition.
+The Ingestor supplies facts and hints, including a bounded schema shape (type, format, nullable, original JSON enum values, object properties, array items, selected numeric/string/array/object-count constraints, string patterns, required property names, and `allOf` / `oneOf` / `anyOf` / `not` composition branches). Property, item, and composition expansion is capped at depth three. Forge remains responsible for composition.
 
 ## Determinism
 
