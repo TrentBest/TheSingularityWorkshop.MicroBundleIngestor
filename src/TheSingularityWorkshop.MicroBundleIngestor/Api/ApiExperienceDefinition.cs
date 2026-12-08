@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace TheSingularityWorkshop.MicroBundleIngestor.Api;
@@ -63,7 +64,12 @@ public sealed record ApiSchemaDefinition(
     [property: JsonPropertyName("required")] IReadOnlyList<string> RequiredProperties,
     [property: JsonPropertyName("pattern")] string? Pattern = null,
     [property: JsonPropertyName("minProperties")] int? MinProperties = null,
-    [property: JsonPropertyName("maxProperties")] int? MaxProperties = null);
+    [property: JsonPropertyName("maxProperties")] int? MaxProperties = null,
+    [property: JsonPropertyName("enumValues")] IReadOnlyList<JsonElement>? EnumValues = null,
+    [property: JsonPropertyName("allOf")] IReadOnlyList<ApiSchemaDefinition>? AllOf = null,
+    [property: JsonPropertyName("oneOf")] IReadOnlyList<ApiSchemaDefinition>? OneOf = null,
+    [property: JsonPropertyName("anyOf")] IReadOnlyList<ApiSchemaDefinition>? AnyOf = null,
+    [property: JsonPropertyName("not")] ApiSchemaDefinition? Not = null);
 
 public sealed record ApiSchemaPropertyDefinition(
     [property: JsonPropertyName("name")] string Name,
