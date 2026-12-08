@@ -267,10 +267,13 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                 not = ParseSchema(root, notSchema, depth + 1);
         }
 
+        var schemaTypes = ParseSchemaTypes(schema);
+
         return new ApiSchemaDefinition(
-            GetString(schema, "type"),
+            schemaTypes.FirstOrDefault(type => !string.Equals(type, "null", StringComparison.Ordinal))
+                ?? schemaTypes.FirstOrDefault(),
             GetString(schema, "format"),
-            GetBoolean(schema, "nullable"),
+            GetBoolean(schema, "nullable") || schemaTypes.Contains("null", StringComparer.Ordinal),
             ParseEnum(schema),
             properties,
             items,
@@ -291,7 +294,10 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             not,
             additionalPropertiesAllowed,
             additionalPropertiesSchema,
-            discriminator);
+            discriminator,
+            schemaTypes,
+            GetDecimal(schema, "exclusiveMinimum"),
+            GetDecimal(schema, "exclusiveMaximum"));
     }
 
     private static IReadOnlyList<ApiSchemaDefinition>? ParseSchemaArray(
@@ -358,6 +364,25 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         }
 
         return new ApiDiscriminatorDefinition(propertyName, mapping);
+    }
+
+    private static IReadOnlyList<string> ParseSchemaTypes(JsonElement schema)
+    {
+        if (schema.ValueKind != JsonValueKind.Object ||
+            !schema.TryGetProperty("type", out var type))
+            return [];
+
+        if (type.ValueKind == JsonValueKind.String)
+            return [type.GetString()!];
+
+        if (type.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return type.EnumerateArray()
+            .Where(value => value.ValueKind == JsonValueKind.String)
+            .Select(value => value.GetString()!)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
     }
 
     private static IReadOnlyList<JsonElement> ParseEnumValues(JsonElement element)
