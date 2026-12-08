@@ -204,8 +204,8 @@ public sealed class OpenApiSchemaShapeTests
             .IngestAsync(new Uri("https://example.test/openapi.json"));
 
         var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
-        Assert.Equal(["\"open\"", "7", "true", "null"],
-        Assert.Equal(["\\"open\\"", "7", "true", "null"],
+        Assert.Equal(new[] { "open" }, schema.AllowedValues);
+        Assert.Equal(new[] { "\"open\"", "7", "true", "null" },
             schema.EnumValues!.Select(value => value.GetRawText()));
         Assert.Equal(2, schema.AllOf!.Count);
         Assert.Equal("id", Assert.Single(schema.AllOf[0].RequiredProperties));
@@ -219,7 +219,7 @@ public sealed class OpenApiSchemaShapeTests
         var compiled = CapabilityCompiler.Compile(api);
         var compiledSchema = Assert.Single(compiled.Operations).Inputs.Single(port => port.Name == "body").Schema!;
         Assert.Equal(2, compiledSchema.AllOf!.Count);
-        Assert.Equal(["\\"open\\"", "7", "true", "null"],
+        Assert.Equal(new[] { "\"open\"", "7", "true", "null" },
             compiledSchema.EnumValues!.Select(value => value.GetRawText()));
         Assert.Equal("string", compiledSchema.Not!.Type);
     }
