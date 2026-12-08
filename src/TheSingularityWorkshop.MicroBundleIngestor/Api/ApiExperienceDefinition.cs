@@ -72,7 +72,10 @@ public sealed record ApiSchemaDefinition(
     [property: JsonPropertyName("not")] ApiSchemaDefinition? Not = null,
     [property: JsonPropertyName("additionalPropertiesAllowed")] bool? AdditionalPropertiesAllowed = null,
     [property: JsonPropertyName("additionalPropertiesSchema")] ApiSchemaDefinition? AdditionalPropertiesSchema = null,
-    [property: JsonPropertyName("discriminator")] ApiDiscriminatorDefinition? Discriminator = null);
+    [property: JsonPropertyName("discriminator")] ApiDiscriminatorDefinition? Discriminator = null,
+    [property: JsonPropertyName("types")] IReadOnlyList<string>? Types = null,
+    [property: JsonPropertyName("exclusiveMinimum")] decimal? ExclusiveMinimum = null,
+    [property: JsonPropertyName("exclusiveMaximum")] decimal? ExclusiveMaximum = null);
 
 public sealed record ApiDiscriminatorDefinition(
     [property: JsonPropertyName("propertyName")] string PropertyName,
