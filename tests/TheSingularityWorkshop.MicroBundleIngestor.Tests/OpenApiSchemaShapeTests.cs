@@ -160,6 +160,70 @@ public sealed class OpenApiSchemaShapeTests
         Assert.Empty(schema.Properties.Single().Schema.Properties.Single().Schema.Properties.Single().Schema.Properties);
     }
 
+    [Fact]
+    public async Task IngestAndCompile_PreservesCompositionAndNonStringEnumValues()
+    {
+        const string json = """
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Schema Composition API" },
+          "paths": {
+            "/records": {
+              "post": {
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "allOf": [
+                          { "type": "object", "required": [ "id" ] },
+                          { "type": "object", "properties": { "id": { "type": "integer" } } }
+                        ],
+                        "oneOf": [
+                          { "type": "string", "enum": [ "draft", "published" ] },
+                          { "type": "integer", "enum": [ 1, 2 ] }
+                        ],
+                        "anyOf": [
+                          { "type": "boolean" },
+                          { "type": "null" }
+                        ],
+                        "not": { "type": "string", "enum": [ "forbidden" ] },
+                        "enum": [ "open", 7, true, null ]
+                      }
+                    }
+                  }
+                },
+                "responses": { "204": { "description": "No content" } }
+              }
+            }
+          }
+        }
+        """;
+
+        using var client = new HttpClient(new StubHandler(json));
+        var api = await new OpenApiUrlIngestor(client)
+            .IngestAsync(new Uri("https://example.test/openapi.json"));
+
+        var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
+        Assert.Equal(["open"], schema.AllowedValues);
+        Assert.Equal(["\\"open\\"", "7", "true", "null"],
+            schema.EnumValues!.Select(value => value.GetRawText()));
+        Assert.Equal(2, schema.AllOf!.Count);
+        Assert.Equal("id", Assert.Single(schema.AllOf[0].RequiredProperties));
+        Assert.Equal("integer", Assert.Single(schema.AllOf[1].Properties).Schema.Type);
+        Assert.Equal(2, schema.OneOf!.Count);
+        Assert.Equal(["draft", "published"], schema.OneOf[0].AllowedValues);
+        Assert.Equal(2, schema.AnyOf!.Count);
+        Assert.Equal("boolean", schema.AnyOf[0].Type);
+        Assert.Equal("string", schema.Not!.Type);
+
+        var compiled = CapabilityCompiler.Compile(api);
+        var compiledSchema = Assert.Single(compiled.Operations).Inputs.Single(port => port.Name == "body").Schema!;
+        Assert.Equal(2, compiledSchema.AllOf!.Count);
+        Assert.Equal(["\\"open\\"", "7", "true", "null"],
+            compiledSchema.EnumValues!.Select(value => value.GetRawText()));
+        Assert.Equal("string", compiledSchema.Not!.Type);
+    }
+
     private sealed class StubHandler(string body) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
