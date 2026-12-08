@@ -69,7 +69,14 @@ public sealed record ApiSchemaDefinition(
     [property: JsonPropertyName("allOf")] IReadOnlyList<ApiSchemaDefinition>? AllOf = null,
     [property: JsonPropertyName("oneOf")] IReadOnlyList<ApiSchemaDefinition>? OneOf = null,
     [property: JsonPropertyName("anyOf")] IReadOnlyList<ApiSchemaDefinition>? AnyOf = null,
-    [property: JsonPropertyName("not")] ApiSchemaDefinition? Not = null);
+    [property: JsonPropertyName("not")] ApiSchemaDefinition? Not = null,
+    [property: JsonPropertyName("additionalPropertiesAllowed")] bool? AdditionalPropertiesAllowed = null,
+    [property: JsonPropertyName("additionalPropertiesSchema")] ApiSchemaDefinition? AdditionalPropertiesSchema = null,
+    [property: JsonPropertyName("discriminator")] ApiDiscriminatorDefinition? Discriminator = null);
+
+public sealed record ApiDiscriminatorDefinition(
+    [property: JsonPropertyName("propertyName")] string PropertyName,
+    [property: JsonPropertyName("mapping")] IReadOnlyDictionary<string, string> Mapping);
 
 public sealed record ApiSchemaPropertyDefinition(
     [property: JsonPropertyName("name")] string Name,
