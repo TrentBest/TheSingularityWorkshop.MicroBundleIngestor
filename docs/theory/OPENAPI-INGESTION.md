@@ -77,7 +77,7 @@ Each operation currently carries:
 - request-body metadata (required flag, description, first media type, and shallow schema type), when an inline request body is present;
 - responses.
 
-A parameter records its name, location, required flag, description, and a bounded schema shape. Request bodies remain separate from ordinary parameters and retain required/description plus the first media type and its schema shape. Responses retain their status-code key, description, first discovered media type, and schema shape. The schema shape includes type, format, nullable, original JSON enum values (including strings, numbers, booleans, and null), object properties, array items, numeric minimum/maximum, string minLength/maxLength and patterns, array minItems/maxItems, object minProperties/maxProperties, required property names, and bounded `allOf`, `oneOf`, `anyOf`, and `not` composition. Property, item, and composition expansion stops at a maximum depth of three; the root schema is depth zero. String enum values remain available separately for downstream selection hints.
+A parameter records its name, location, required flag, description, and a bounded schema shape. Request bodies remain separate from ordinary parameters and retain required/description plus the first media type and its schema shape. Responses retain their status-code key, description, first discovered media type, and schema shape. The schema shape includes type, format, nullable, original JSON enum values (including strings, numbers, booleans, and null), object properties, array items, numeric minimum/maximum, string minLength/maxLength and patterns, array minItems/maxItems, object minProperties/maxProperties, required property names, bounded `allOf`, `oneOf`, `anyOf`, and `not` composition, boolean or schema-valued `additionalProperties`, and discriminator property names with string mappings. Property, item, composition, and schema-valued additional-properties expansion stops at a maximum depth of three; the root schema is depth zero. String enum values remain available separately for downstream selection hints.
 
 This representation intentionally does not expose raw JSON nodes to the capability compiler. The compiler consumes the typed records instead of depending directly on the OpenAPI document structure.
 
@@ -140,9 +140,9 @@ The current parser is a narrow first adapter, not a complete OpenAPI implementat
 
 - external `$ref` resolution, recursive/circular reference traversal, and path-item references;
 - references that require more than one local JSON Pointer dereference;
-- schema composition keywords (`allOf`, `oneOf`, `anyOf`, `not`), discriminator behavior, and schema dialect differences;
+- discriminator-driven subtype selection and validation (the property name and mapping metadata are retained only); schema dialect differences;
 - schema expansion deeper than three nested property/item levels;
-- non-string enum values;
+- full structural validation of schema constraints, including enforcement of `additionalProperties`;
 - security schemes, OAuth flows, API keys, and credential requirements;
 - links, callbacks, webhooks, and server-variable expansion;
 - a deliberate selection policy for multiple request-body or response media types (the current parser takes the first media type);
@@ -187,7 +187,7 @@ Ingestion is not a workflow scheduler. It may expose an ingestion operation as a
 
 The most valuable next increments are testable and bounded:
 
-1. Expand schema handling beyond the current bounded shape: discriminators and schema dialect differences.
+1. Expand schema handling beyond the current bounded shape: discriminator-driven polymorphic resolution, schema dialect differences, and full structural validation.
 2. Continue adding tests for unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
 3. Add host-level tests for outbound URL policy, redirect handling, timeouts, and response limits wherever the production host configures the injected `HttpClient`.
 4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
