@@ -182,11 +182,12 @@ public static class ApiSchemaValidator
                     $"Required property '{required}' is missing.");
         }
 
-        var declared = schema.Properties.ToDictionary(property => property.Name, StringComparer.Ordinal);
         foreach (var property in properties)
         {
             var propertyPath = AppendProperty(path, property.Name);
-            if (declared.TryGetValue(property.Name, out var definition))
+            var definition = schema.Properties.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, property.Name, StringComparison.Ordinal));
+            if (definition is not null)
             {
                 ValidateNode(property.Value, definition.Schema, propertyPath, depth + 1, issues);
                 continue;
