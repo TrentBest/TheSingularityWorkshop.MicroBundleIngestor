@@ -42,6 +42,19 @@ public static class ApiSchemaValidator
             ? schema.Types
             : schema.Type is null ? Array.Empty<string>() : [schema.Type];
 
+        if (schema.AllOf is { Count: > 0 } || schema.OneOf is { Count: > 0 } ||
+            schema.AnyOf is { Count: > 0 } || schema.Not is not null)
+            AddUnsupported(issues, "composition", path,
+                "allOf, oneOf, anyOf, and not are preserved but are not evaluated by this validator.");
+
+        if (schema.Discriminator is not null)
+            AddUnsupported(issues, "discriminator", path,
+                "Discriminator mappings are preserved; subtype selection is not performed.");
+
+        if (!string.IsNullOrWhiteSpace(schema.Format))
+            AddUnsupported(issues, "format", path,
+                $"Format '{schema.Format}' is preserved but format-specific validation is not performed.");
+
         if (instance.ValueKind == JsonValueKind.Null && schema.Nullable)
             return;
 
@@ -84,18 +97,6 @@ public static class ApiSchemaValidator
                 break;
         }
 
-        if (schema.AllOf is { Count: > 0 } || schema.OneOf is { Count: > 0 } ||
-            schema.AnyOf is { Count: > 0 } || schema.Not is not null)
-            AddUnsupported(issues, "composition", path,
-                "allOf, oneOf, anyOf, and not are preserved but are not evaluated by this validator.");
-
-        if (schema.Discriminator is not null)
-            AddUnsupported(issues, "discriminator", path,
-                "Discriminator mappings are preserved; subtype selection is not performed.");
-
-        if (!string.IsNullOrWhiteSpace(schema.Format))
-            AddUnsupported(issues, "format", path,
-                $"Format '{schema.Format}' is preserved but format-specific validation is not performed.");
     }
 
     private static void ValidateNumber(
