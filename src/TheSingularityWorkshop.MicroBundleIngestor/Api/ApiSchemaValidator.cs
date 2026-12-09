@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -40,15 +41,15 @@ public static class ApiSchemaValidator
             ? schema.Types
             : schema.Type is null ? [] : [schema.Type];
 
+        if (instance.ValueKind == JsonValueKind.Null && schema.Nullable)
+            return;
+
         if (types.Count > 0 && !types.Any(type => MatchesType(instance, type)))
         {
             AddError(issues, "type", path,
                 $"Expected {string.Join(" or ", types)} but found {instance.ValueKind}.");
             return;
         }
-
-        if (instance.ValueKind == JsonValueKind.Null && schema.Nullable)
-            return;
 
         var enumValues = schema.EnumValues ?? [];
         if (enumValues.Count > 0 && !enumValues.Any(value => JsonElement.DeepEquals(value, instance)))
