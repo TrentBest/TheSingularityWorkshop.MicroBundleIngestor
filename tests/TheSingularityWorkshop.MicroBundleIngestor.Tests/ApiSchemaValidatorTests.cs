@@ -69,7 +69,25 @@ public sealed class ApiSchemaValidatorTests
         Assert.Contains(issues, issue => issue.Code == "composition" && !issue.IsError);
     }
 
-    private static ApiSchemaDefinition Schema(
+    [Fact]
+    public void Validate_EnforcesTypedEnumsAndSchemaValuedAdditionalProperties()
+    {
+        using var enumValue = JsonDocument.Parse("7");
+        var enumSchema = Schema("integer", enumValues: [enumValue.RootElement.Clone()]);
+        using var accepted = JsonDocument.Parse("7");
+        using var rejected = JsonDocument.Parse("\"7\"");
+        Assert.Empty(ApiSchemaValidator.Validate(accepted.RootElement, enumSchema));
+        Assert.Contains(ApiSchemaValidator.Validate(rejected.RootElement, enumSchema),
+            issue => issue.Code == "type" && issue.IsError);
+
+        var objectSchema = Schema(
+            "object",
+            additionalPropertiesSchema: Schema("integer", exclusiveMinimum: 0));
+        using var objectValue = JsonDocument.Parse("""{"score":0}""");
+        Assert.Contains(ApiSchemaValidator.Validate(objectValue.RootElement, objectSchema),
+            issue => issue.Code == "exclusiveMinimum" && issue.Path == "$[\"score\"]");
+    }
+\n    private static ApiSchemaDefinition Schema(
         string? type,
         IReadOnlyList<ApiSchemaPropertyDefinition>? properties = null,
         ApiSchemaDefinition? items = null,
@@ -82,7 +100,7 @@ public sealed class ApiSchemaValidatorTests
         bool? additionalPropertiesAllowed = null,
         decimal? exclusiveMinimum = null,
         decimal? exclusiveMaximum = null,
-        IReadOnlyList<ApiSchemaDefinition>? oneOf = null) =>
+        IReadOnlyList<ApiSchemaDefinition>? oneOf = null,\n        ApiSchemaDefinition? additionalPropertiesSchema = null,\n        IReadOnlyList<JsonElement>? enumValues = null) =>
         new(
             type,
             null,
