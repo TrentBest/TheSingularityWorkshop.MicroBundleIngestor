@@ -37,9 +37,9 @@ public static class ApiSchemaValidator
             return;
         }
 
-        var types = schema.Types is { Count: > 0 }
+        IReadOnlyList<string> types = schema.Types is { Count: > 0 }
             ? schema.Types
-            : schema.Type is null ? [] : [schema.Type];
+            : schema.Type is null ? Array.Empty<string>() : [schema.Type];
 
         if (instance.ValueKind == JsonValueKind.Null && schema.Nullable)
             return;
