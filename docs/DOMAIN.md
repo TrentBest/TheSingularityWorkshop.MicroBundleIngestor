@@ -184,3 +184,9 @@ This repository does not:
 - equate an OpenAPI document with a finished MicroBundle.
 
 Those responsibilities remain at their appropriate architectural boundaries.
+
+## Structural validation boundary
+
+`ApiSchemaValidator` evaluates the currently preserved structural subset against a `JsonElement` and returns path-addressed findings. Implemented checks include value types and nullable values, typed enum values, inclusive and numeric exclusive bounds, Unicode-scalar string lengths and regex patterns (with a bounded timeout), array counts and item schemas, object property counts, required properties, declared property schemas, and boolean/schema-valued additional-properties rules.
+
+Findings distinguish errors from unsupported evaluation. Composition (`allOf`, `oneOf`, `anyOf`, `not`), discriminator-driven subtype selection, and format-specific validation are explicitly unsupported; they are not silently treated as validated. The same depth-three recursion limit applies. An empty finding list therefore means only that the implemented checks found no violation, not that the complete source schema has been certified.
