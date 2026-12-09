@@ -1,0 +1,231 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace TheSingularityWorkshop.MicroBundleIngestor.Api;
+
+/// <summary>
+/// Evaluates the structural JSON Schema subset preserved by <see cref="OpenApiUrlIngestor"/>.
+/// Composition keywords and format-specific semantics are reported as unsupported rather than guessed.
+/// </summary>
+public static class ApiSchemaValidator
+{
+    private const int MaximumDepth = 3;
+    private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
+
+    public static IReadOnlyList<ApiSchemaValidationIssue> Validate(
+        JsonElement instance,
+        ApiSchemaDefinition schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        var issues = new List<ApiSchemaValidationIssue>();
+        ValidateNode(instance, schema, "$", 0, issues);
+        return issues;
+    }
+
+    private static void ValidateNode(
+        JsonElement instance,
+        ApiSchemaDefinition schema,
+        string path,
+        int depth,
+        List<ApiSchemaValidationIssue> issues)
+    {
+        if (depth > MaximumDepth)
+        {
+            AddUnsupported(issues, "schema-depth", path,
+                "Validation stopped at the maximum supported schema depth.");
+            return;
+        }
+
+        var types = schema.Types is { Count: > 0 }
+            ? schema.Types
+            : schema.Type is null ? [] : [schema.Type];
+
+        if (types.Count > 0 && !types.Any(type => MatchesType(instance, type)))
+        {
+            AddError(issues, "type", path,
+                $"Expected {string.Join(" or ", types)} but found {instance.ValueKind}.");
+            return;
+        }
+
+        if (instance.ValueKind == JsonValueKind.Null && schema.Nullable)
+            return;
+
+        var enumValues = schema.EnumValues ?? [];
+        if (enumValues.Count > 0 && !enumValues.Any(value => JsonElement.DeepEquals(value, instance)))
+            AddError(issues, "enum", path, "Value is not one of the declared JSON enum values.");
+        else if (enumValues.Count == 0 && schema.AllowedValues.Count > 0 &&
+                 (instance.ValueKind != JsonValueKind.String ||
+                  !schema.AllowedValues.Contains(instance.GetString(), StringComparer.Ordinal)))
+            AddError(issues, "enum", path, "Value is not one of the declared string enum values.");
+
+        switch (instance.ValueKind)
+        {
+            case JsonValueKind.Number:
+                ValidateNumber(instance, schema, path, issues);
+                break;
+            case JsonValueKind.String:
+                ValidateString(instance.GetString() ?? string.Empty, schema, path, issues);
+                break;
+            case JsonValueKind.Array:
+                ValidateArray(instance, schema, path, depth, issues);
+                break;
+            case JsonValueKind.Object:
+                ValidateObject(instance, schema, path, depth, issues);
+                break;
+        }
+
+        if (schema.AllOf is { Count: > 0 } || schema.OneOf is { Count: > 0 } ||
+            schema.AnyOf is { Count: > 0 } || schema.Not is not null)
+            AddUnsupported(issues, "composition", path,
+                "allOf, oneOf, anyOf, and not are preserved but are not evaluated by this validator.");
+
+        if (schema.Discriminator is not null)
+            AddUnsupported(issues, "discriminator", path,
+                "Discriminator mappings are preserved; subtype selection is not performed.");
+
+        if (!string.IsNullOrWhiteSpace(schema.Format))
+            AddUnsupported(issues, "format", path,
+                $"Format '{schema.Format}' is preserved but format-specific validation is not performed.");
+    }
+
+    private static void ValidateNumber(
+        JsonElement instance,
+        ApiSchemaDefinition schema,
+        string path,
+        List<ApiSchemaValidationIssue> issues)
+    {
+        if (!instance.TryGetDecimal(out var value))
+        {
+            AddUnsupported(issues, "numeric-range", path,
+                "The numeric value is outside the decimal range supported by this validator.");
+            return;
+        }
+
+        if (schema.Minimum is decimal minimum && value < minimum)
+            AddError(issues, "minimum", path, $"Value must be greater than or equal to {minimum}.");
+        if (schema.Maximum is decimal maximum && value > maximum)
+            AddError(issues, "maximum", path, $"Value must be less than or equal to {maximum}.");
+        if (schema.ExclusiveMinimum is decimal exclusiveMinimum && value <= exclusiveMinimum)
+            AddError(issues, "exclusiveMinimum", path, $"Value must be greater than {exclusiveMinimum}.");
+        if (schema.ExclusiveMaximum is decimal exclusiveMaximum && value >= exclusiveMaximum)
+            AddError(issues, "exclusiveMaximum", path, $"Value must be less than {exclusiveMaximum}.");
+    }
+
+    private static void ValidateString(
+        string value,
+        ApiSchemaDefinition schema,
+        string path,
+        List<ApiSchemaValidationIssue> issues)
+    {
+        var length = value.EnumerateRunes().Count();
+        if (schema.MinLength is int minLength && length < minLength)
+            AddError(issues, "minLength", path, $"String must contain at least {minLength} Unicode scalar values.");
+        if (schema.MaxLength is int maxLength && length > maxLength)
+            AddError(issues, "maxLength", path, $"String must contain at most {maxLength} Unicode scalar values.");
+
+        if (string.IsNullOrWhiteSpace(schema.Pattern))
+            return;
+
+        try
+        {
+            if (!Regex.IsMatch(value, schema.Pattern, RegexOptions.CultureInvariant, PatternTimeout))
+                AddError(issues, "pattern", path, "String does not match the declared pattern.");
+        }
+        catch (ArgumentException)
+        {
+            AddUnsupported(issues, "pattern", path, "The declared regular expression is invalid for the .NET regex engine.");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            AddUnsupported(issues, "pattern-timeout", path, "Pattern evaluation exceeded the safety timeout.");
+        }
+    }
+
+    private static void ValidateArray(
+        JsonElement instance,
+        ApiSchemaDefinition schema,
+        string path,
+        int depth,
+        List<ApiSchemaValidationIssue> issues)
+    {
+        var items = instance.GetArrayLength();
+        if (schema.MinItems is int minimum && items < minimum)
+            AddError(issues, "minItems", path, $"Array must contain at least {minimum} items.");
+        if (schema.MaxItems is int maximum && items > maximum)
+            AddError(issues, "maxItems", path, $"Array must contain at most {maximum} items.");
+
+        if (schema.Items is null)
+            return;
+
+        for (var index = 0; index < items; index++)
+            ValidateNode(instance[index], schema.Items, $"{path}[{index}]", depth + 1, issues);
+    }
+
+    private static void ValidateObject(
+        JsonElement instance,
+        ApiSchemaDefinition schema,
+        string path,
+        int depth,
+        List<ApiSchemaValidationIssue> issues)
+    {
+        var properties = instance.EnumerateObject().ToArray();
+        if (schema.MinProperties is int minimum && properties.Length < minimum)
+            AddError(issues, "minProperties", path, $"Object must contain at least {minimum} properties.");
+        if (schema.MaxProperties is int maximum && properties.Length > maximum)
+            AddError(issues, "maxProperties", path, $"Object must contain at most {maximum} properties.");
+
+        foreach (var required in schema.RequiredProperties)
+        {
+            if (!instance.TryGetProperty(required, out _))
+                AddError(issues, "required", AppendProperty(path, required),
+                    $"Required property '{required}' is missing.");
+        }
+
+        var declared = schema.Properties.ToDictionary(property => property.Name, StringComparer.Ordinal);
+        foreach (var property in properties)
+        {
+            var propertyPath = AppendProperty(path, property.Name);
+            if (declared.TryGetValue(property.Name, out var definition))
+            {
+                ValidateNode(property.Value, definition.Schema, propertyPath, depth + 1, issues);
+                continue;
+            }
+
+            if (schema.AdditionalPropertiesAllowed == false)
+                AddError(issues, "additionalProperties", propertyPath, "Additional properties are not allowed.");
+            else if (schema.AdditionalPropertiesSchema is not null)
+                ValidateNode(property.Value, schema.AdditionalPropertiesSchema, propertyPath, depth + 1, issues);
+        }
+    }
+
+    private static bool MatchesType(JsonElement value, string type) => type switch
+    {
+        "null" => value.ValueKind == JsonValueKind.Null,
+        "object" => value.ValueKind == JsonValueKind.Object,
+        "array" => value.ValueKind == JsonValueKind.Array,
+        "string" => value.ValueKind == JsonValueKind.String,
+        "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+        "integer" => value.ValueKind == JsonValueKind.Number &&
+                     value.TryGetDecimal(out var integer) && decimal.Truncate(integer) == integer,
+        "number" => value.ValueKind == JsonValueKind.Number,
+        _ => true
+    };
+
+    private static string AppendProperty(string path, string name) =>
+        path + "[\"" + name.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\\\"", StringComparison.Ordinal) + "\"]";
+
+    private static void AddError(
+        List<ApiSchemaValidationIssue> issues, string code, string path, string message) =>
+        issues.Add(new ApiSchemaValidationIssue(code, path, message, true));
+
+    private static void AddUnsupported(
+        List<ApiSchemaValidationIssue> issues, string code, string path, string message) =>
+        issues.Add(new ApiSchemaValidationIssue(code, path, message, false));
+}
+
+public sealed record ApiSchemaValidationIssue(
+    string Code,
+    string Path,
+    string Message,
+    bool IsError);
