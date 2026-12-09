@@ -150,7 +150,7 @@ The current parser is a narrow first adapter, not a complete OpenAPI implementat
 
 A document can therefore contain valid OpenAPI features that this representation silently omits. Consumers must not interpret absence from the compiled capability as proof that the source contract had no such feature.
 
-## 7. Security and operational boundary
+## 8. Security and operational boundary
 
 The current `OpenApiUrlIngestor` performs a GET against the supplied URI using its injected `HttpClient`. The class itself does not enforce:
 
@@ -166,7 +166,7 @@ Those controls must be supplied by the host that configures the HTTP client and 
 
 The separate Repository capability definition declares `microbundle.get` and `microbundle.put`, with a Forge access-policy entry. The domain documentation correctly treats this metadata as a declaration only: the repository host must enforce caller identity and operation authorization.
 
-## 8. Architectural ownership
+## 9. Architectural ownership
 
 The boundaries should remain distinct:
 
@@ -183,13 +183,32 @@ The boundaries should remain distinct:
 
 Ingestion is not a workflow scheduler. It may expose an ingestion operation as a capability for an execution system to invoke, but it must not become the authoritative owner of workflow orchestration.
 
-## 9. Next evidence to add
+## 10. Next evidence to add
 
 The most valuable next increments are testable and bounded:
 
-1. Expand schema handling beyond the current bounded shape: discriminator-driven polymorphic resolution, schema dialect differences, and full structural validation.
+1. Expand validator semantics for composition keywords, discriminator-driven polymorphic resolution, and schema dialect differences, keeping unsupported findings explicit until implemented.
 2. Continue adding tests for unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
 3. Add host-level tests for outbound URL policy, redirect handling, timeouts, and response limits wherever the production host configures the injected `HttpClient`.
 4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
 
 Do not claim full OpenAPI compatibility or completed MicroBundle materialization until those behaviors are implemented and covered.
+
+## 7. Bounded structural instance validation
+
+`ApiSchemaValidator.Validate(JsonElement, ApiSchemaDefinition)` evaluates the structural subset already preserved by the intermediate model. It returns a list of `ApiSchemaValidationIssue` records containing a stable code, JSON path, message, and `IsError` flag. The validator does not throw merely because an instance violates a declared constraint; callers can inspect and present all findings.
+
+The currently evaluated constraints are:
+
+- JSON value types, including integer versus number and nullable values;
+- typed JSON enum values (with string-enum compatibility for older model instances);
+- inclusive minimum/maximum and numeric exclusive minimum/maximum;
+- Unicode-scalar string minLength/maxLength and regular-expression patterns;
+- array minItems/maxItems and recursively validated item schemas;
+- object minProperties/maxProperties, required properties, declared property schemas, boolean `additionalProperties: false`, and schema-valued additional properties.
+
+Regular-expression evaluation has a 100 ms timeout. Invalid expressions and timeouts produce non-error unsupported findings rather than allowing an unbounded evaluation. Values outside the decimal range for numeric bounds are also reported as unsupported. Recursive validation is capped at the same depth-three boundary as schema expansion.
+
+This is a useful structural validator, not complete JSON Schema or OpenAPI validation. The following are deliberately reported as unsupported findings when encountered: `allOf`, `oneOf`, `anyOf`, `not`, discriminator-driven subtype selection, and format-specific validation. Unknown schema type names are not rejected solely because the validator does not recognize them. External/path-item reference resolution, OpenAPI 3.0 boolean exclusive-bound dialect forms, and the other parser limitations in the preceding section remain unchanged.
+
+The distinction matters: an empty issue list means no implemented check found a violation; it does not certify every preserved or source-declared schema keyword. Callers must treat unsupported findings as an incomplete evaluation, not silently as a pass.
