@@ -140,7 +140,7 @@ capability + semantic hints
      Experience
 ~~~
 
-The Ingestor supplies facts and hints, including a bounded schema shape (type, format, nullable, original JSON enum values, object properties, array items, selected numeric/string/array/object-count constraints, string patterns, required property names, and `allOf` / `oneOf` / `anyOf` / `not` composition branches, boolean or schema-valued `additionalProperties`, and discriminator property names/string mappings). Property, item, composition, and schema-valued additional-properties expansion is capped at depth three. Forge remains responsible for composition.
+The Ingestor supplies facts and hints, including a bounded schema shape: primary type and OpenAPI 3.1 type-name unions (including `null`), format, nullable, original typed JSON enum values, object properties, array items, inclusive numeric minimum/maximum, numeric JSON Schema `exclusiveMinimum`/`exclusiveMaximum`, string length and pattern constraints, array item counts, object property counts, required property names, `allOf` / `oneOf` / `anyOf` / `not` composition branches, boolean or schema-valued `additionalProperties`, and discriminator property names/string mappings. Local JSON Pointer reference chains are followed up to 16 hops; cyclic aliases are rejected, while external and path-item references remain unsupported. Property, item, composition, and schema-valued additional-properties expansion is capped at depth three. These fields preserve contract facts; they do not provide full structural validation, constraint enforcement, or discriminator-driven subtype selection. Forge remains responsible for composition.
 
 ## Determinism
 
