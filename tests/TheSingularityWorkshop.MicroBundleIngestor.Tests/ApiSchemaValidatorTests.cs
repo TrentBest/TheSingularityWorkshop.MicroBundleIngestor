@@ -11,10 +11,7 @@ public sealed class ApiSchemaValidatorTests
     {
         var schema = Schema(
             "object",
-            properties:
-            [
-                new ApiSchemaPropertyDefinition("name", Schema("string", minLength: 2))
-            ],
+            properties: [new ApiSchemaPropertyDefinition("name", Schema("string", minLength: 2))],
             required: ["name"],
             additionalPropertiesAllowed: false);
 
@@ -76,6 +73,7 @@ public sealed class ApiSchemaValidatorTests
         var enumSchema = Schema("integer", enumValues: [enumValue.RootElement.Clone()]);
         using var accepted = JsonDocument.Parse("7");
         using var rejected = JsonDocument.Parse("\"7\"");
+
         Assert.Empty(ApiSchemaValidator.Validate(accepted.RootElement, enumSchema));
         Assert.Contains(ApiSchemaValidator.Validate(rejected.RootElement, enumSchema),
             issue => issue.Code == "type" && issue.IsError);
@@ -84,10 +82,12 @@ public sealed class ApiSchemaValidatorTests
             "object",
             additionalPropertiesSchema: Schema("integer", exclusiveMinimum: 0));
         using var objectValue = JsonDocument.Parse("""{"score":0}""");
+
         Assert.Contains(ApiSchemaValidator.Validate(objectValue.RootElement, objectSchema),
             issue => issue.Code == "exclusiveMinimum" && issue.Path == "$[\"score\"]");
     }
-\n    private static ApiSchemaDefinition Schema(
+
+    private static ApiSchemaDefinition Schema(
         string? type,
         IReadOnlyList<ApiSchemaPropertyDefinition>? properties = null,
         ApiSchemaDefinition? items = null,
@@ -100,7 +100,9 @@ public sealed class ApiSchemaValidatorTests
         bool? additionalPropertiesAllowed = null,
         decimal? exclusiveMinimum = null,
         decimal? exclusiveMaximum = null,
-        IReadOnlyList<ApiSchemaDefinition>? oneOf = null,\n        ApiSchemaDefinition? additionalPropertiesSchema = null,\n        IReadOnlyList<JsonElement>? enumValues = null) =>
+        IReadOnlyList<ApiSchemaDefinition>? oneOf = null,
+        ApiSchemaDefinition? additionalPropertiesSchema = null,
+        IReadOnlyList<JsonElement>? enumValues = null) =>
         new(
             type,
             null,
@@ -116,8 +118,10 @@ public sealed class ApiSchemaValidatorTests
             maxItems,
             required ?? [],
             null,
-            AdditionalPropertiesAllowed: additionalPropertiesAllowed,
+            EnumValues: enumValues,
             OneOf: oneOf,
+            AdditionalPropertiesAllowed: additionalPropertiesAllowed,
+            AdditionalPropertiesSchema: additionalPropertiesSchema,
             ExclusiveMinimum: exclusiveMinimum,
             ExclusiveMaximum: exclusiveMaximum);
 }
