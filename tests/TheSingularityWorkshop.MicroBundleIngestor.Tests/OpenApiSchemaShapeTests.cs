@@ -328,6 +328,89 @@ public sealed class OpenApiSchemaShapeTests
         Assert.Equal(99.5m, compiledSchema.ExclusiveMaximum);
     }
 
+    [Fact]
+    public async Task IngestAndCompile_ResolvesChainedLocalSchemaReferences()
+    {
+        const string json = """
+        {
+          "openapi": "3.1.0",
+          "info": { "title": "Chained References API" },
+          "paths": {
+            "/records": {
+              "post": {
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": { "$ref": "#/components/schemas/RequestAlias" }
+                    }
+                  }
+                },
+                "responses": { "204": { "description": "No content" } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "RequestAlias": { "$ref": "#/components/schemas/RequestPayload" },
+              "RequestPayload": {
+                "type": "object",
+                "properties": { "name": { "type": "string" } }
+              }
+            }
+          }
+        }
+        """;
+
+        using var client = new HttpClient(new StubHandler(json));
+        var api = await new OpenApiUrlIngestor(client)
+            .IngestAsync(new Uri("https://example.test/openapi.json"));
+
+        var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
+        Assert.Equal("object", schema.Type);
+        Assert.Equal("string", Assert.Single(schema.Properties).Schema.Type);
+
+        var compiled = CapabilityCompiler.Compile(api);
+        var compiledSchema = Assert.Single(compiled.Operations).Inputs.Single(port => port.Name == "body").Schema!;
+        Assert.Equal("string", Assert.Single(compiledSchema.Properties).Schema.Type);
+    }
+
+    [Fact]
+    public async Task IngestAndCompile_RejectsCyclicLocalReferenceAliases()
+    {
+        const string json = """
+        {
+          "openapi": "3.1.0",
+          "info": { "title": "Cyclic References API" },
+          "paths": {
+            "/records": {
+              "post": {
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": { "$ref": "#/components/schemas/AliasA" }
+                    }
+                  }
+                },
+                "responses": { "204": { "description": "No content" } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "AliasA": { "$ref": "#/components/schemas/AliasB" },
+              "AliasB": { "$ref": "#/components/schemas/AliasA" }
+            }
+          }
+        }
+        """;
+
+        using var client = new HttpClient(new StubHandler(json));
+        var api = await new OpenApiUrlIngestor(client)
+            .IngestAsync(new Uri("https://example.test/openapi.json"));
+
+        Assert.Null(Assert.Single(api.Operations).RequestBody!.Schema);
+    }
+
     private sealed class StubHandler(string body) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
