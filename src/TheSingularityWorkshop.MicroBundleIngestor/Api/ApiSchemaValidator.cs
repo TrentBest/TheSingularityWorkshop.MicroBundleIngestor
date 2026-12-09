@@ -11,6 +11,7 @@ namespace TheSingularityWorkshop.MicroBundleIngestor.Api;
 public static class ApiSchemaValidator
 {
     private const int MaximumDepth = 3;
+    private const int MaximumIssues = 256;
     private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
 
     public static IReadOnlyList<ApiSchemaValidationIssue> Validate(
@@ -44,10 +45,18 @@ public static class ApiSchemaValidator
         if (instance.ValueKind == JsonValueKind.Null && schema.Nullable)
             return;
 
-        if (types.Count > 0 && !types.Any(type => MatchesType(instance, type)))
+        var supportedTypes = types.Where(IsSupportedType).ToArray();
+        if (supportedTypes.Length != types.Count)
+            AddUnsupported(issues, "type-keyword", path,
+                "One or more declared type names are not recognized by this validator.");
+
+        if (types.Count > 0 && supportedTypes.Length == 0)
+            return;
+
+        if (supportedTypes.Length > 0 && !supportedTypes.Any(type => MatchesType(instance, type)))
         {
             AddError(issues, "type", path,
-                $"Expected {string.Join(" or ", types)} but found {instance.ValueKind}.");
+                $"Expected {string.Join(" or ", supportedTypes)} but found {instance.ValueKind}.");
             return;
         }
 
@@ -200,6 +209,9 @@ public static class ApiSchemaValidator
         }
     }
 
+    private static bool IsSupportedType(string type) =>
+        type is "null" or "object" or "array" or "string" or "boolean" or "integer" or "number";
+
     private static bool MatchesType(JsonElement value, string type) => type switch
     {
         "null" => value.ValueKind == JsonValueKind.Null,
@@ -219,11 +231,26 @@ public static class ApiSchemaValidator
 
     private static void AddError(
         List<ApiSchemaValidationIssue> issues, string code, string path, string message) =>
-        issues.Add(new ApiSchemaValidationIssue(code, path, message, true));
+        AddIssue(issues, new ApiSchemaValidationIssue(code, path, message, true));
 
     private static void AddUnsupported(
         List<ApiSchemaValidationIssue> issues, string code, string path, string message) =>
-        issues.Add(new ApiSchemaValidationIssue(code, path, message, false));
+        AddIssue(issues, new ApiSchemaValidationIssue(code, path, message, false));
+
+    private static void AddIssue(
+        List<ApiSchemaValidationIssue> issues,
+        ApiSchemaValidationIssue issue)
+    {
+        if (issues.Count < MaximumIssues)
+        {
+            issues.Add(issue);
+            return;
+        }
+
+        if (issues.Count == MaximumIssues)
+            issues.Add(new ApiSchemaValidationIssue(
+                "issue-limit", "$", "Further findings were omitted after the 256-issue safety limit.", false));
+    }
 }
 
 public sealed record ApiSchemaValidationIssue(
