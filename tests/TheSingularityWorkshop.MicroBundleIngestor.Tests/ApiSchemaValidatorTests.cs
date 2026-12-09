@@ -87,6 +87,32 @@ public sealed class ApiSchemaValidatorTests
             issue => issue.Code == "exclusiveMinimum" && issue.Path == "$[\"score\"]");
     }
 
+
+    [Fact]
+    public void Validate_ReportsUnknownTypeAsUnsupported()
+    {
+        var schema = Schema("file");
+        using var document = JsonDocument.Parse("\"payload\"");
+
+        var issue = Assert.Single(ApiSchemaValidator.Validate(document.RootElement, schema));
+        Assert.Equal("type-keyword", issue.Code);
+        Assert.False(issue.IsError);
+    }
+
+    [Fact]
+    public void Validate_BoundsTheNumberOfReportedFindings()
+    {
+        var required = Enumerable.Range(0, 300).Select(index => "field" + index).ToArray();
+        var schema = Schema("object", required: required);
+        using var document = JsonDocument.Parse("{}");
+
+        var issues = ApiSchemaValidator.Validate(document.RootElement, schema);
+
+        Assert.Equal(257, issues.Count);
+        Assert.Equal("issue-limit", issues[^1].Code);
+        Assert.False(issues[^1].IsError);
+    }
+
     private static ApiSchemaDefinition Schema(
         string? type,
         IReadOnlyList<ApiSchemaPropertyDefinition>? properties = null,
