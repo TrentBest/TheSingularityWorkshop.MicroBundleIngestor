@@ -397,19 +397,38 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             .ToArray();
     }
 
+    private const int MaximumLocalReferenceHops = 16;
+
     private static JsonElement? ResolveLocalReference(JsonElement root, JsonElement element)
     {
-        if (element.ValueKind != JsonValueKind.Object ||
-            !element.TryGetProperty("$ref", out var referenceElement))
-            return element;
+        var current = element;
+        var visitedReferences = new HashSet<string>(StringComparer.Ordinal);
 
-        if (referenceElement.ValueKind != JsonValueKind.String)
-            return null;
+        while (current.ValueKind == JsonValueKind.Object &&
+               current.TryGetProperty("$ref", out var referenceElement))
+        {
+            if (visitedReferences.Count >= MaximumLocalReferenceHops ||
+                referenceElement.ValueKind != JsonValueKind.String)
+                return null;
 
-        var reference = referenceElement.GetString();
-        if (string.IsNullOrWhiteSpace(reference) || !reference.StartsWith("#/", StringComparison.Ordinal))
-            return null;
+            var reference = referenceElement.GetString();
+            if (string.IsNullOrWhiteSpace(reference) ||
+                !reference.StartsWith("#/", StringComparison.Ordinal) ||
+                !visitedReferences.Add(reference))
+                return null;
 
+            var target = ResolveJsonPointer(root, reference);
+            if (target is null)
+                return null;
+
+            current = target.Value;
+        }
+
+        return current;
+    }
+
+    private static JsonElement? ResolveJsonPointer(JsonElement root, string reference)
+    {
         var current = root;
         foreach (var rawSegment in reference[2..].Split('/'))
         {
