@@ -142,7 +142,7 @@ The current parser is a narrow first adapter, not a complete OpenAPI implementat
 - cyclic `$ref` alias chains (rejected) and reference chains longer than 16 hops;
 - discriminator-driven subtype selection and validation (the property name and mapping metadata are retained only); schema dialect differences beyond the retained JSON Schema 2020-12 type-union and numeric exclusive-bound fields; OpenAPI 3.0 boolean `exclusiveMinimum`/`exclusiveMaximum` forms;
 - schema expansion deeper than three nested property/item levels;
-- full structural validation of schema constraints, including enforcement of `additionalProperties`;
+- full JSON Schema/OpenAPI validation: the dedicated validator evaluates only the bounded subset described in section 7; composition keywords, discriminator subtype selection, format-specific validation, and other dialect semantics remain unsupported;
 - security schemes, OAuth flows, API keys, and credential requirements;
 - links, callbacks, webhooks, and server-variable expansion;
 - a deliberate selection policy for multiple request-body or response media types (the current parser takes the first media type);
