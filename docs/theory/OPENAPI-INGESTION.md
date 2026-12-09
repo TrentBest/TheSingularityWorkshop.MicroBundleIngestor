@@ -150,6 +150,26 @@ The current parser is a narrow first adapter, not a complete OpenAPI implementat
 
 A document can therefore contain valid OpenAPI features that this representation silently omits. Consumers must not interpret absence from the compiled capability as proof that the source contract had no such feature.
 
+
+## 7. Bounded structural instance validation
+
+`ApiSchemaValidator.Validate(JsonElement, ApiSchemaDefinition)` evaluates the structural subset already preserved by the intermediate model. It returns a list of `ApiSchemaValidationIssue` records containing a stable code, JSON path, message, and `IsError` flag. The validator does not throw merely because an instance violates a declared constraint; callers can inspect and present all findings.
+
+The currently evaluated constraints are:
+
+- JSON value types, including integer versus number and nullable values;
+- typed JSON enum values (with string-enum compatibility for older model instances);
+- inclusive minimum/maximum and numeric exclusive minimum/maximum;
+- Unicode-scalar string minLength/maxLength and regular-expression patterns;
+- array minItems/maxItems and recursively validated item schemas;
+- object minProperties/maxProperties, required properties, declared property schemas, boolean `additionalProperties: false`, and schema-valued additional properties.
+
+Regular-expression evaluation has a 100 ms timeout. The validator caps reported findings at 256 plus one truncation marker and reports unknown type keywords as unsupported. Invalid expressions and timeouts produce non-error unsupported findings rather than allowing an unbounded evaluation. Values outside the decimal range for numeric bounds are also reported as unsupported. Recursive validation is capped at the same depth-three boundary as schema expansion.
+
+This is a useful structural validator, not complete JSON Schema or OpenAPI validation. The following are deliberately reported as unsupported findings when encountered: `allOf`, `oneOf`, `anyOf`, `not`, discriminator-driven subtype selection, and format-specific validation. Unknown schema type names are not rejected solely because the validator does not recognize them. External/path-item reference resolution, OpenAPI 3.0 boolean exclusive-bound dialect forms, and the other parser limitations in the preceding section remain unchanged.
+
+The distinction matters: an empty issue list means no implemented check found a violation; it does not certify every preserved or source-declared schema keyword. Callers must treat unsupported findings as an incomplete evaluation, not silently as a pass.
+
 ## 8. Security and operational boundary
 
 The current `OpenApiUrlIngestor` performs a GET against the supplied URI using its injected `HttpClient`. The class itself does not enforce:
@@ -193,22 +213,3 @@ The most valuable next increments are testable and bounded:
 4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
 
 Do not claim full OpenAPI compatibility or completed MicroBundle materialization until those behaviors are implemented and covered.
-
-## 7. Bounded structural instance validation
-
-`ApiSchemaValidator.Validate(JsonElement, ApiSchemaDefinition)` evaluates the structural subset already preserved by the intermediate model. It returns a list of `ApiSchemaValidationIssue` records containing a stable code, JSON path, message, and `IsError` flag. The validator does not throw merely because an instance violates a declared constraint; callers can inspect and present all findings.
-
-The currently evaluated constraints are:
-
-- JSON value types, including integer versus number and nullable values;
-- typed JSON enum values (with string-enum compatibility for older model instances);
-- inclusive minimum/maximum and numeric exclusive minimum/maximum;
-- Unicode-scalar string minLength/maxLength and regular-expression patterns;
-- array minItems/maxItems and recursively validated item schemas;
-- object minProperties/maxProperties, required properties, declared property schemas, boolean `additionalProperties: false`, and schema-valued additional properties.
-
-Regular-expression evaluation has a 100 ms timeout. Invalid expressions and timeouts produce non-error unsupported findings rather than allowing an unbounded evaluation. Values outside the decimal range for numeric bounds are also reported as unsupported. Recursive validation is capped at the same depth-three boundary as schema expansion.
-
-This is a useful structural validator, not complete JSON Schema or OpenAPI validation. The following are deliberately reported as unsupported findings when encountered: `allOf`, `oneOf`, `anyOf`, `not`, discriminator-driven subtype selection, and format-specific validation. Unknown schema type names are not rejected solely because the validator does not recognize them. External/path-item reference resolution, OpenAPI 3.0 boolean exclusive-bound dialect forms, and the other parser limitations in the preceding section remain unchanged.
-
-The distinction matters: an empty issue list means no implemented check found a violation; it does not certify every preserved or source-declared schema keyword. Callers must treat unsupported findings as an incomplete evaluation, not silently as a pass.
