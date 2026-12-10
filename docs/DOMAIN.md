@@ -144,21 +144,22 @@ The Ingestor supplies facts and hints, including a bounded schema shape: primary
 
 ## Determinism
 
-A capability definition should be deterministic for the same source contract.
-
-A future compiler can therefore produce:
+A capability definition should produce stable bytes when its represented data is unchanged. `CapabilityDefinitionSerializer` now emits compact JSON with recursively ordinal-sorted object keys and preserves array order. It returns a `CapabilityDefinitionArtifact` containing the capability ID, media type, canonical JSON, and a SHA-256 hash of the exact UTF-8 JSON bytes.
 
 ~~~
 Capability definition
       |
       v
-deterministic MicroBundle artifact
+canonical capability JSON
       |
       v
-BundleId + Version + ContentHash
+SHA-256 byte-identity hash
+      |
+      v
+separate MicroBundle packaging boundary
 ~~~
 
-The content hash identifies artifact bytes. Semantic identity identifies what the capability represents. These are deliberately different concerns.
+The hash identifies these serialized bytes. It does not identify semantic equivalence across differently ordered arrays or differently represented numeric source tokens, and it is not a MicroBundle ID, version, publication action, or authorization grant. MicroBundle packaging and repository publication remain separate responsibilities.
 
 ## Security boundary
 
@@ -195,6 +196,6 @@ Those responsibilities remain at their appropriate architectural boundaries.
 
 ## Structural validation boundary
 
-`ApiSchemaValidator` evaluates the currently preserved structural subset against a `JsonElement` and returns path-addressed findings. Implemented checks include value types and nullable values, typed enum values, inclusive and numeric exclusive bounds, Unicode-scalar string lengths and regex patterns (with a bounded timeout), array counts and item schemas, object property counts, required properties, declared property schemas, and boolean/schema-valued additional-properties rules.
+`ApiSchemaValidator` evaluates the currently preserved structural subset against a `JsonElement` and returns path-addressed findings. `CapabilityDefinitionSerializer` creates a deterministic JSON handoff artifact without claiming to materialize a MicroBundle. Implemented checks include value types and nullable values, typed enum values, inclusive and numeric exclusive bounds, Unicode-scalar string lengths and regex patterns (with a bounded timeout), array counts and item schemas, object property counts, required properties, declared property schemas, and boolean/schema-valued additional-properties rules.
 
 Findings distinguish errors from unsupported evaluation. Composition (`allOf`, `oneOf`, `anyOf`, `not`) is evaluated when its branch results are conclusive; ambiguous outcomes caused by unsupported branch semantics remain unsupported. Discriminator-driven subtype selection and format-specific validation are explicitly unsupported. The same depth-three recursion limit applies. Unknown type keywords are reported as unsupported, and findings are bounded to 256 plus one truncation marker. An empty finding list therefore means only that the implemented checks found no violation, not that the complete source schema has been certified.
