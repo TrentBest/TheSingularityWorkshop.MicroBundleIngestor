@@ -9,7 +9,9 @@ public sealed record ApiExperienceDefinition(
     [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("apiVersion")] string? ApiVersion,
     [property: JsonPropertyName("servers")] IReadOnlyList<ApiServerDefinition> Servers,
-    [property: JsonPropertyName("operations")] IReadOnlyList<ApiOperationDefinition> Operations);
+    [property: JsonPropertyName("operations")] IReadOnlyList<ApiOperationDefinition> Operations,
+    [property: JsonPropertyName("securitySchemes")] IReadOnlyList<ApiSecuritySchemeDefinition>? SecuritySchemes = null,
+    [property: JsonPropertyName("securityRequirements")] IReadOnlyList<ApiSecurityRequirementDefinition>? SecurityRequirements = null);
 
 public sealed record ApiServerDefinition(
     [property: JsonPropertyName("url")] string Url,
@@ -23,7 +25,8 @@ public sealed record ApiOperationDefinition(
     [property: JsonPropertyName("description")] string? Description,
     [property: JsonPropertyName("parameters")] IReadOnlyList<ApiParameterDefinition> Parameters,
     [property: JsonPropertyName("responses")] IReadOnlyList<ApiResponseDefinition> Responses,
-    [property: JsonPropertyName("requestBody")] ApiRequestBodyDefinition? RequestBody = null);
+    [property: JsonPropertyName("requestBody")] ApiRequestBodyDefinition? RequestBody = null,
+    [property: JsonPropertyName("securityRequirements")] IReadOnlyList<ApiSecurityRequirementDefinition>? SecurityRequirements = null);
 
 public sealed record ApiParameterDefinition(
     [property: JsonPropertyName("name")] string Name,
@@ -84,3 +87,24 @@ public sealed record ApiDiscriminatorDefinition(
 public sealed record ApiSchemaPropertyDefinition(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("schema")] ApiSchemaDefinition Schema);
+
+public sealed record ApiSecuritySchemeDefinition(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("parameterName")] string? ParameterName,
+    [property: JsonPropertyName("in")] string? In,
+    [property: JsonPropertyName("scheme")] string? Scheme,
+    [property: JsonPropertyName("bearerFormat")] string? BearerFormat,
+    [property: JsonPropertyName("openIdConnectUrl")] string? OpenIdConnectUrl,
+    [property: JsonPropertyName("oauthFlows")] IReadOnlyDictionary<string, ApiOAuthFlowDefinition> OAuthFlows);
+
+public sealed record ApiOAuthFlowDefinition(
+    [property: JsonPropertyName("authorizationUrl")] string? AuthorizationUrl,
+    [property: JsonPropertyName("tokenUrl")] string? TokenUrl,
+    [property: JsonPropertyName("refreshUrl")] string? RefreshUrl,
+    [property: JsonPropertyName("scopes")] IReadOnlyDictionary<string, string> Scopes);
+
+/// <summary>One OpenAPI security alternative; schemes within it are required together.</summary>
+public sealed record ApiSecurityRequirementDefinition(
+    [property: JsonPropertyName("schemes")] IReadOnlyDictionary<string, IReadOnlyList<string>> Schemes);
