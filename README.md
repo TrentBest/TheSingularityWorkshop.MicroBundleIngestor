@@ -96,7 +96,7 @@ The Ingestor therefore models the repository as a capability with an explicit Fo
 
 ## OpenAPI is an adapter, not the domain
 
-The current URL adapter accepts OpenAPI/Swagger JSON and reduces it to a canonical API definition.
+The current URL adapter accepts OpenAPI/Swagger JSON and reduces it to a typed API definition. `CapabilityDefinitionSerializer` emits canonical JSON for the compiled definition and a SHA-256 byte-identity hash; this is a deterministic capability artifact, not a completed MicroBundle.
 
     URL
       |
@@ -157,7 +157,7 @@ The current development line includes:
 - the MicroBundle Repository capability definition;
 - Forge-only repository Put policy metadata;
 - unit tests for successful and failed API ingestion, malformed structural-node handling, and an end-to-end ingestion-to-capability pipeline assertion;
-- deterministic, transport-neutral domain types;
+- deterministic, transport-neutral domain types plus canonical capability-definition JSON with recursively sorted object keys and a SHA-256 hash of the exact UTF-8 artifact bytes; this identifies the serialized definition bytes, not semantic identity, a MicroBundle ID, or publication authority;
 - build validation through GitHub Actions.
 
 The Repository capability can be printed with:
