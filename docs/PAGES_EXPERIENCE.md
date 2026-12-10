@@ -76,6 +76,8 @@ A green build, validated artifact, StoryBuilder destination record, or public re
 - [Bounded structural validator](../src/TheSingularityWorkshop.MicroBundleIngestor/Api/ApiSchemaValidator.cs)
 - [Structural validator regression tests](../tests/TheSingularityWorkshop.MicroBundleIngestor.Tests/ApiSchemaValidatorTests.cs)
 - [Composition validator regression tests](../tests/TheSingularityWorkshop.MicroBundleIngestor.Tests/ApiSchemaCompositionTests.cs)
+- [Canonical capability artifact serializer](../src/TheSingularityWorkshop.MicroBundleIngestor/Capabilities/CapabilityDefinitionSerializer.cs)
+- [Canonical artifact regression tests](../tests/TheSingularityWorkshop.MicroBundleIngestor.Tests/CapabilityDefinitionSerializerTests.cs)
 - [OpenAPI and Swagger security ingestion tests](../tests/TheSingularityWorkshop.MicroBundleIngestor.Tests/OpenApiSecurityTests.cs)
 - [Pages source](../site/index.html)
 - [Pages workflow](../.github/workflows/pages.yml)
