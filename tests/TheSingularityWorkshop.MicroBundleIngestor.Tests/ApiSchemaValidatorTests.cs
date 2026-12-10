@@ -54,7 +54,7 @@ public sealed class ApiSchemaValidatorTests
     }
 
     [Fact]
-    public void Validate_UsesUnicodeScalarLengthAndReportsUnsupportedComposition()
+    public void Validate_UsesUnicodeScalarLengthAndEvaluatesComposition()
     {
         var schema = Schema("string", minLength: 2,
             oneOf: [Schema("string"), Schema("null")]);
@@ -63,7 +63,7 @@ public sealed class ApiSchemaValidatorTests
         var issues = ApiSchemaValidator.Validate(document.RootElement, schema);
 
         Assert.Contains(issues, issue => issue.Code == "minLength" && issue.IsError);
-        Assert.Contains(issues, issue => issue.Code == "composition" && !issue.IsError);
+        Assert.DoesNotContain(issues, issue => issue.Code == "composition");
     }
 
     [Fact]
