@@ -70,9 +70,7 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             {
                 var scheme = entry.Value;
                 var type = GetString(scheme, "type") ??
-                    (GetString(scheme, "type") is null && GetString(scheme, "flow") is not null
-                        ? "oauth2"
-                        : "unknown");
+                    (GetString(scheme, "flow") is not null ? "oauth2" : "unknown");
                 var flows = ParseOAuthFlows(scheme);
                 return new ApiSecuritySchemeDefinition(
                     entry.Name,
@@ -152,12 +150,12 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             var schemes = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
             foreach (var scheme in requirement.EnumerateObject())
             {
-                var scopes = scheme.Value.ValueKind == JsonValueKind.Array
+                IReadOnlyList<string> scopes = scheme.Value.ValueKind == JsonValueKind.Array
                     ? scheme.Value.EnumerateArray()
                         .Where(value => value.ValueKind == JsonValueKind.String)
                         .Select(value => value.GetString()!)
                         .ToArray()
-                    : [];
+                    : Array.Empty<string>();
                 schemes[scheme.Name] = scopes;
             }
 
