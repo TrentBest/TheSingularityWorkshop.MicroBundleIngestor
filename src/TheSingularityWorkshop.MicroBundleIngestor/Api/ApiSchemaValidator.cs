@@ -158,7 +158,7 @@ public static class ApiSchemaValidator
         ValidateNode(instance, schema, path, depth + 1, branchIssues);
         var hasError = branchIssues.Any(issue => issue.IsError);
         var hasUnsupported = branchIssues.Any(issue => !issue.IsError);
-        return new SchemaBranchOutcome(!hasError && !hasUnsupported, hasUnsupported);
+        return new SchemaBranchOutcome(!hasError && !hasUnsupported, !hasError && hasUnsupported);
     }
 
     private readonly record struct SchemaBranchOutcome(bool IsConclusiveMatch, bool IsUnresolved);
