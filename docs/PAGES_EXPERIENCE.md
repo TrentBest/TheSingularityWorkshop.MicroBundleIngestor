@@ -75,6 +75,7 @@ A green build, validated artifact, StoryBuilder destination record, or public re
 - [API intermediate model](../src/TheSingularityWorkshop.MicroBundleIngestor/Api/ApiExperienceDefinition.cs)
 - [Bounded structural validator](../src/TheSingularityWorkshop.MicroBundleIngestor/Api/ApiSchemaValidator.cs)
 - [Structural validator regression tests](../tests/TheSingularityWorkshop.MicroBundleIngestor.Tests/ApiSchemaValidatorTests.cs)
+- [OpenAPI and Swagger security ingestion tests](../tests/TheSingularityWorkshop.MicroBundleIngestor.Tests/OpenApiSecurityTests.cs)
 - [Pages source](../site/index.html)
 - [Pages workflow](../.github/workflows/pages.yml)
 - [OpenAPI ingestion theory](theory/OPENAPI-INGESTION.md)
