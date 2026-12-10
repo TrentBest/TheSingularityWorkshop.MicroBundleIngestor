@@ -5,8 +5,9 @@ using System.Text.RegularExpressions;
 namespace TheSingularityWorkshop.MicroBundleIngestor.Api;
 
 /// <summary>
-/// Evaluates the structural JSON Schema subset preserved by <see cref="OpenApiUrlIngestor"/>.
-/// Composition keywords and format-specific semantics are reported as unsupported rather than guessed.
+/// Evaluates the bounded structural JSON Schema subset preserved by the ingestor.
+/// Composition keywords are evaluated where their branch results are conclusive;
+/// dialect-specific and discriminator-driven semantics remain explicit unsupported findings.
 /// </summary>
 public static class ApiSchemaValidator
 {
@@ -42,14 +43,11 @@ public static class ApiSchemaValidator
             ? schema.Types
             : schema.Type is null ? Array.Empty<string>() : [schema.Type];
 
-        if (schema.AllOf is { Count: > 0 } || schema.OneOf is { Count: > 0 } ||
-            schema.AnyOf is { Count: > 0 } || schema.Not is not null)
-            AddUnsupported(issues, "composition", path,
-                "allOf, oneOf, anyOf, and not are preserved but are not evaluated by this validator.");
+        ValidateComposition(instance, schema, path, depth, issues);
 
         if (schema.Discriminator is not null)
             AddUnsupported(issues, "discriminator", path,
-                "Discriminator mappings are preserved; subtype selection is not performed.");
+                "Discriminator mappings are preserved; discriminator-driven subtype selection is not performed.");
 
         if (!string.IsNullOrWhiteSpace(schema.Format))
             AddUnsupported(issues, "format", path,
@@ -96,8 +94,74 @@ public static class ApiSchemaValidator
                 ValidateObject(instance, schema, path, depth, issues);
                 break;
         }
-
     }
+
+    private static void ValidateComposition(
+        JsonElement instance,
+        ApiSchemaDefinition schema,
+        string path,
+        int depth,
+        List<ApiSchemaValidationIssue> issues)
+    {
+        if (schema.AllOf is { Count: > 0 } allOf)
+        {
+            foreach (var branch in allOf)
+                ValidateNode(instance, branch, path, depth + 1, issues);
+        }
+
+        if (schema.AnyOf is { Count: > 0 } anyOf)
+        {
+            var outcomes = anyOf.Select(branch => EvaluateBranch(instance, branch, path, depth)).ToArray();
+            if (!outcomes.Any(outcome => outcome.IsConclusiveMatch))
+            {
+                if (outcomes.Any(outcome => outcome.IsUnresolved))
+                    AddUnsupported(issues, "anyOf", path,
+                        "No anyOf branch was proven valid; at least one branch contains unsupported validation semantics.");
+                else
+                    AddError(issues, "anyOf", path, "The instance does not match any anyOf branch.");
+            }
+        }
+
+        if (schema.OneOf is { Count: > 0 } oneOf)
+        {
+            var outcomes = oneOf.Select(branch => EvaluateBranch(instance, branch, path, depth)).ToArray();
+            var matches = outcomes.Count(outcome => outcome.IsConclusiveMatch);
+            var unresolved = outcomes.Any(outcome => outcome.IsUnresolved);
+
+            if (matches > 1)
+                AddError(issues, "oneOf", path, "The instance matches more than one oneOf branch.");
+            else if (unresolved)
+                AddUnsupported(issues, "oneOf", path,
+                    "oneOf uniqueness cannot be determined because one or more branches contain unsupported validation semantics.");
+            else if (matches == 0)
+                AddError(issues, "oneOf", path, "The instance does not match exactly one oneOf branch.");
+        }
+
+        if (schema.Not is not null)
+        {
+            var outcome = EvaluateBranch(instance, schema.Not, path, depth);
+            if (outcome.IsConclusiveMatch)
+                AddError(issues, "not", path, "The instance matches a schema that is explicitly negated by not.");
+            else if (outcome.IsUnresolved)
+                AddUnsupported(issues, "not", path,
+                    "The not constraint cannot be determined because its schema contains unsupported validation semantics.");
+        }
+    }
+
+    private static SchemaBranchOutcome EvaluateBranch(
+        JsonElement instance,
+        ApiSchemaDefinition schema,
+        string path,
+        int depth)
+    {
+        var branchIssues = new List<ApiSchemaValidationIssue>();
+        ValidateNode(instance, schema, path, depth + 1, branchIssues);
+        var hasError = branchIssues.Any(issue => issue.IsError);
+        var hasUnsupported = branchIssues.Any(issue => !issue.IsError);
+        return new SchemaBranchOutcome(!hasError && !hasUnsupported, hasUnsupported);
+    }
+
+    private readonly record struct SchemaBranchOutcome(bool IsConclusiveMatch, bool IsUnresolved);
 
     private static void ValidateNumber(
         JsonElement instance,
