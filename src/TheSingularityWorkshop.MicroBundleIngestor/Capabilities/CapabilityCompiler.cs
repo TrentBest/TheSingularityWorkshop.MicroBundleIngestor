@@ -51,7 +51,8 @@ public static class CapabilityCompiler
                     operation.Method,
                     operation.Path,
                     inputs,
-                    outputs);
+                    outputs,
+                    operation.SecurityRequirements ?? definition.SecurityRequirements);
             })
             .ToArray();
 
@@ -62,7 +63,9 @@ public static class CapabilityCompiler
             definition.SourceUrl,
             definition.ApiVersion,
             operations,
-            []);
+            [],
+            definition.SecuritySchemes,
+            definition.SecurityRequirements);
     }
 
     private static string? InferSemanticType(ApiParameterDefinition parameter)
