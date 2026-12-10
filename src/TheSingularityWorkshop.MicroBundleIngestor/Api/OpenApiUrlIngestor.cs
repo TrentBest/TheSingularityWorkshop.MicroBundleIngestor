@@ -38,7 +38,133 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             GetString(info, "description"),
             GetString(info, "version"),
             ParseServers(root),
-            ParseOperations(root));
+            ParseOperations(root),
+            ParseSecuritySchemes(root),
+            ParseSecurityRequirements(root, "security"));
+    }
+
+    private static IReadOnlyList<ApiSecuritySchemeDefinition> ParseSecuritySchemes(JsonElement root)
+    {
+        JsonElement schemes;
+        if (root.TryGetProperty("components", out var components) &&
+            components.ValueKind == JsonValueKind.Object &&
+            components.TryGetProperty("securitySchemes", out var componentSchemes))
+        {
+            schemes = componentSchemes;
+        }
+        else if (root.TryGetProperty("securityDefinitions", out var swaggerSchemes))
+        {
+            schemes = swaggerSchemes;
+        }
+        else
+        {
+            return [];
+        }
+
+        if (schemes.ValueKind != JsonValueKind.Object)
+            return [];
+
+        return schemes.EnumerateObject()
+            .Where(entry => entry.Value.ValueKind == JsonValueKind.Object)
+            .Select(entry =>
+            {
+                var scheme = entry.Value;
+                var type = GetString(scheme, "type") ??
+                    (GetString(scheme, "type") is null && GetString(scheme, "flow") is not null
+                        ? "oauth2"
+                        : "unknown");
+                var flows = ParseOAuthFlows(scheme);
+                return new ApiSecuritySchemeDefinition(
+                    entry.Name,
+                    type,
+                    GetString(scheme, "description"),
+                    GetString(scheme, "name"),
+                    GetString(scheme, "in"),
+                    GetString(scheme, "scheme") ??
+                        (string.Equals(type, "basic", StringComparison.OrdinalIgnoreCase) ? "basic" : null),
+                    GetString(scheme, "bearerFormat"),
+                    GetString(scheme, "openIdConnectUrl"),
+                    flows);
+            })
+            .ToArray();
+    }
+
+    private static IReadOnlyDictionary<string, ApiOAuthFlowDefinition> ParseOAuthFlows(JsonElement scheme)
+    {
+        var flows = new Dictionary<string, ApiOAuthFlowDefinition>(StringComparer.Ordinal);
+        if (scheme.TryGetProperty("flows", out var flowDefinitions) &&
+            flowDefinitions.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var flow in flowDefinitions.EnumerateObject())
+            {
+                if (flow.Value.ValueKind == JsonValueKind.Object)
+                    flows[flow.Name] = ParseOAuthFlow(flow.Value);
+            }
+        }
+        else if (GetString(scheme, "flow") is { } swaggerFlow)
+        {
+            var normalizedFlow = swaggerFlow switch
+            {
+                "accessCode" => "authorizationCode",
+                "application" => "clientCredentials",
+                _ => swaggerFlow
+            };
+            flows[normalizedFlow] = ParseOAuthFlow(scheme);
+        }
+
+        return flows;
+    }
+
+    private static ApiOAuthFlowDefinition ParseOAuthFlow(JsonElement flow)
+    {
+        var scopes = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (flow.TryGetProperty("scopes", out var scopeDefinitions) &&
+            scopeDefinitions.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var scope in scopeDefinitions.EnumerateObject())
+            {
+                if (scope.Value.ValueKind == JsonValueKind.String)
+                    scopes[scope.Name] = scope.Value.GetString()!;
+            }
+        }
+
+        return new ApiOAuthFlowDefinition(
+            GetString(flow, "authorizationUrl"),
+            GetString(flow, "tokenUrl"),
+            GetString(flow, "refreshUrl"),
+            scopes);
+    }
+
+    private static IReadOnlyList<ApiSecurityRequirementDefinition>? ParseSecurityRequirements(
+        JsonElement owner,
+        string propertyName)
+    {
+        if (!owner.TryGetProperty(propertyName, out var requirements) ||
+            requirements.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var parsed = new List<ApiSecurityRequirementDefinition>();
+        foreach (var requirement in requirements.EnumerateArray())
+        {
+            if (requirement.ValueKind != JsonValueKind.Object)
+                continue;
+
+            var schemes = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            foreach (var scheme in requirement.EnumerateObject())
+            {
+                var scopes = scheme.Value.ValueKind == JsonValueKind.Array
+                    ? scheme.Value.EnumerateArray()
+                        .Where(value => value.ValueKind == JsonValueKind.String)
+                        .Select(value => value.GetString()!)
+                        .ToArray()
+                    : [];
+                schemes[scheme.Name] = scopes;
+            }
+
+            parsed.Add(new ApiSecurityRequirementDefinition(schemes));
+        }
+
+        return parsed;
     }
 
     private static IReadOnlyList<ApiServerDefinition> ParseServers(JsonElement root)
@@ -85,7 +211,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
                     GetString(operation, "description"),
                     ParseParameters(root, path.Value, operation),
                     ParseResponses(root, operation),
-                    ParseRequestBody(root, operation)));
+                    ParseRequestBody(root, operation),
+                    ParseSecurityRequirements(operation, "security")));
             }
         }
 
