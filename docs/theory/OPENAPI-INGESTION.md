@@ -66,7 +66,8 @@ The ingestor creates an `ApiExperienceDefinition` containing:
 - source URL;
 - title, description, and API version;
 - server URLs and optional descriptions;
-- operations.
+- operations;
+- declared security schemes and document-level security requirements.
 
 Each operation currently carries:
 
@@ -75,9 +76,12 @@ Each operation currently carries:
 - path, summary, and description;
 - path-item and operation-level parameters, with operation-level overrides by `(name, in)`;
 - request-body metadata (required flag, description, first media type, and shallow schema type), when an inline request body is present;
-- responses.
+- responses;
+- optional operation-level security requirements, where an explicit empty list overrides rather than inherits document-level requirements.
 
 A parameter records its name, location, required flag, description, and a bounded schema shape. Request bodies remain separate from ordinary parameters and retain required/description plus the first media type and its schema shape. Responses retain their status-code key, description, first discovered media type, and schema shape. The schema shape includes a primary type plus the original type-name set (including OpenAPI 3.1 `null` unions), format, nullable, original JSON enum values (including strings, numbers, booleans, and null), object properties, array items, inclusive numeric minimum/maximum, numeric JSON Schema `exclusiveMinimum`/`exclusiveMaximum`, string minLength/maxLength and patterns, array minItems/maxItems, object minProperties/maxProperties, required property names, bounded `allOf`, `oneOf`, `anyOf`, and `not` composition, boolean or schema-valued `additionalProperties`, and discriminator property names with string mappings. Property, item, composition, and schema-valued additional-properties expansion stops at a maximum depth of three; the root schema is depth zero. String enum values remain available separately for downstream selection hints.
+
+Security scheme metadata is represented as typed records. OpenAPI 3 `components.securitySchemes` and Swagger 2 `securityDefinitions` retain scheme name/type, API-key parameter name and location, HTTP scheme and bearer format, OpenID Connect URL, and OAuth flow authorization/token/refresh URLs and scopes. Global and operation-level security requirement arrays are retained. Schemes within one requirement object are conjunctive; separate objects are alternatives. An absent operation-level list inherits global requirements, while an explicit empty list overrides them.
 
 This representation intentionally does not expose raw JSON nodes to the capability compiler. The compiler consumes the typed records instead of depending directly on the OpenAPI document structure.
 
@@ -143,12 +147,12 @@ The current parser is a narrow first adapter, not a complete OpenAPI implementat
 - discriminator-driven subtype selection and validation (the property name and mapping metadata are retained only); schema dialect differences beyond the retained JSON Schema 2020-12 type-union and numeric exclusive-bound fields; OpenAPI 3.0 boolean `exclusiveMinimum`/`exclusiveMaximum` forms;
 - schema expansion deeper than three nested property/item levels;
 - full JSON Schema/OpenAPI validation: the dedicated validator evaluates only the bounded subset described in section 7; composition keywords, discriminator subtype selection, format-specific validation, and other dialect semantics remain unsupported;
-- security schemes, OAuth flows, API keys, and credential requirements;
+- security-scheme `$ref` resolution and unsupported vendor-specific authentication extensions;
 - links, callbacks, webhooks, and server-variable expansion;
 - a deliberate selection policy for multiple request-body or response media types (the current parser takes the first media type);
 - validation of the OpenAPI/Swagger version value beyond checking that the corresponding root property exists.
 
-A document can therefore contain valid OpenAPI features that this representation silently omits. Consumers must not interpret absence from the compiled capability as proof that the source contract had no such feature.
+A document can therefore contain valid OpenAPI features that this representation silently omits. Consumers must not interpret absence from the compiled capability as proof that the source contract had no such feature. Security declarations are preserved only as contract metadata: the ingestor does not acquire credentials, store secrets, obtain or refresh tokens, enforce scopes, or authorize invocation. Those responsibilities remain with the trusted host/runtime.
 
 
 ## 7. Bounded structural instance validation
@@ -182,7 +186,7 @@ The current `OpenApiUrlIngestor` performs a GET against the supplied URI using i
 - credential isolation;
 - content-type policy.
 
-Those controls must be supplied by the host that configures the HTTP client and accepts ingestion requests. In particular, do not expose arbitrary URL ingestion to untrusted callers without an explicit outbound-network policy. A capability definition is descriptive data; it does not authorize the remote operation or enforce the repository's Forge-only write rule.
+Those controls must be supplied by the host that configures the HTTP client and accepts ingestion requests. In particular, do not expose arbitrary URL ingestion to untrusted callers without an explicit outbound-network policy. OpenAPI security scheme and requirement metadata is now preserved in the typed API and compiled capability records, including Swagger 2 compatibility and operation-level overrides. This is descriptive contract data only: the ingestor does not acquire credentials, store secrets, obtain or refresh tokens, enforce OAuth scopes, or authorize remote operations. A capability definition does not enforce the repository's Forge-only write rule. Those controls remain the responsibility of the trusted host/runtime.
 
 The separate Repository capability definition declares `microbundle.get` and `microbundle.put`, with a Forge access-policy entry. The domain documentation correctly treats this metadata as a declaration only: the repository host must enforce caller identity and operation authorization.
 
