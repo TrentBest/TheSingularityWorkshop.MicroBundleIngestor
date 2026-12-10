@@ -97,6 +97,7 @@ The current mapping is direct:
 - the API method and path remain attached to the operation;
 - the capability kind is `RemoteApi`;
 - the capability ID is currently derived from trimmed title and API version.
+- document-level security schemes/requirements are copied to the capability, and each operation carries its own effective requirements (operation override or inherited document defaults).
 
 For parameter input ports, the compiler uses the parsed schema type, falling back to `string`. A request-body input uses its parsed schema type, falling back to `unknown`, and carries the required flag. Output ports use the parsed response schema type, falling back to `unknown`.
 
