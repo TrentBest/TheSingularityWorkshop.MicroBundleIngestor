@@ -212,7 +212,7 @@ Ingestion is not a workflow scheduler. It may expose an ingestion operation as a
 
 The most valuable next increments are testable and bounded:
 
-1. Expand validator semantics for composition keywords, discriminator-driven polymorphic resolution, and schema dialect differences, keeping unsupported findings explicit until implemented.
+1. Continue discriminator-driven polymorphic resolution and schema-dialect coverage, keeping unsupported findings explicit until implemented.
 2. Continue adding tests for unsupported-but-valid OpenAPI constructs so omissions are explicit rather than mistaken for complete ingestion.
 3. Add host-level tests for outbound URL policy, redirect handling, timeouts, and response limits wherever the production host configures the injected `HttpClient`.
 4. Define how a compiled capability becomes a deterministic MicroBundle artifact, including stable serialization and content-hash generation, without conflating semantic identity with artifact bytes or runtime IDs.
