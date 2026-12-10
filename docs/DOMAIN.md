@@ -172,6 +172,14 @@ For the Repository, the intended rule is explicit:
 
 Other Experiences may consume repository Get when appropriate, but they must not inherit Forge's publication authority.
 
+## Security declarations are contract facts, not authority
+
+OpenAPI 3 security schemes and Swagger 2 security definitions are retained as source-backed capability metadata. The model preserves API-key placement, HTTP authentication scheme and bearer format, OpenID Connect URL, OAuth flow endpoints and scopes, plus the global and operation-level security requirement alternatives.
+
+Within one security requirement object, the listed schemes are conjunctive; separate objects in the requirements array are alternatives. An operation-level requirement list overrides the document-level list, including an explicit empty list that declares no security requirement for that operation. An absent operation-level list inherits the document-level requirements.
+
+These declarations describe what the external contract says. They do not acquire, store, request, or validate credentials and do not authorize a caller. The trusted host/runtime remains responsible for identity, secret custody, token acquisition and refresh, scope enforcement, outbound network policy, and actual authorization. Forge may use the declarations when composing an Experience, but must not treat descriptive metadata as a grant of authority.
+
 ## Non-goals
 
 This repository does not:
