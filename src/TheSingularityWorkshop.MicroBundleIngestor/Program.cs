@@ -24,7 +24,5 @@ var capability = CapabilityCompiler.Compile(definition);
 WriteJson(capability);
 return 0;
 
-static void WriteJson(object value) =>
-    Console.WriteLine(JsonSerializer.Serialize(
-        value,
-        new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
+static void WriteJson(CapabilityDefinition value) =>
+    Console.WriteLine(CapabilityDefinitionSerializer.CreateArtifact(value).Json);
