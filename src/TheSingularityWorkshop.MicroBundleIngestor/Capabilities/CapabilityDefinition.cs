@@ -10,7 +10,9 @@ public sealed record CapabilityDefinition(
     [property: JsonPropertyName("source")] string? Source,
     [property: JsonPropertyName("version")] string? Version,
     [property: JsonPropertyName("operations")] IReadOnlyList<CapabilityOperationDefinition> Operations,
-    [property: JsonPropertyName("accessPolicies")] IReadOnlyList<CapabilityAccessPolicy> AccessPolicies);
+    [property: JsonPropertyName("accessPolicies")] IReadOnlyList<CapabilityAccessPolicy> AccessPolicies,
+    [property: JsonPropertyName("securitySchemes")] IReadOnlyList<ApiSecuritySchemeDefinition>? SecuritySchemes = null,
+    [property: JsonPropertyName("securityRequirements")] IReadOnlyList<ApiSecurityRequirementDefinition>? SecurityRequirements = null);
 
 public enum CapabilityKind
 {
@@ -24,7 +26,8 @@ public sealed record CapabilityOperationDefinition(
     [property: JsonPropertyName("method")] string Method,
     [property: JsonPropertyName("path")] string Path,
     [property: JsonPropertyName("inputs")] IReadOnlyList<CapabilityPortDefinition> Inputs,
-    [property: JsonPropertyName("outputs")] IReadOnlyList<CapabilityPortDefinition> Outputs);
+    [property: JsonPropertyName("outputs")] IReadOnlyList<CapabilityPortDefinition> Outputs,
+    [property: JsonPropertyName("securityRequirements")] IReadOnlyList<ApiSecurityRequirementDefinition>? SecurityRequirements = null);
 
 public enum CapabilityPortDirection
 {
