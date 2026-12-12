@@ -141,7 +141,7 @@ The focused `OpenApiRequestBodyTests.IngestAndCompile_MapsInlineRequestBodyToReq
 
 ## 6. Important implementation limits
 
-The current parser is a narrow first adapter, not a complete OpenAPI implementation. It follows bounded local JSON Pointer `$ref` chains (up to 16 hops) for parameters, request bodies, responses, and schema nodes. Alias cycles, external references, and path-item references are rejected or remain unsupported. Recursive schema shapes are expanded only within the existing maximum schema depth of three. The following are not represented by the current model/parser path:
+The current parser is a narrow first adapter, not a complete OpenAPI implementation. It follows bounded local JSON Pointer `$ref` chains (up to 16 hops) for parameters, request bodies, responses, and schema nodes. In OpenAPI 3.1 schema objects, sibling constraints beside `$ref` are retained and evaluated conjunctively with the referenced schema; legacy OpenAPI 3.0 / Swagger 2 reference semantics continue to use the referenced target without applying schema siblings. Alias cycles, external references, and path-item references are rejected or remain unsupported. Recursive schema shapes are expanded only within the existing maximum schema depth of three. The following are not represented by the current model/parser path:
 
 - external `$ref` resolution and path-item references;
 - cyclic `$ref` alias chains (rejected) and reference chains longer than 16 hops;
