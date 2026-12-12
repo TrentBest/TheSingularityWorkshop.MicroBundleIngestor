@@ -421,8 +421,8 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             additionalPropertiesSchema,
             discriminator,
             schemaTypes,
-            GetDecimal(schema, "exclusiveMinimum"),
-            GetDecimal(schema, "exclusiveMaximum"));
+            ParseExclusiveBound(root, schema, "exclusiveMinimum", "minimum"),
+            ParseExclusiveBound(root, schema, "exclusiveMaximum", "maximum"));
     }
 
     private static IReadOnlyList<ApiSchemaDefinition>? ParseSchemaArray(
@@ -607,6 +607,31 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             .Where(value => value.ValueKind == JsonValueKind.String)
             .Select(value => value.GetString()!)
             .ToArray();
+    }
+
+    private static decimal? ParseExclusiveBound(
+        JsonElement root,
+        JsonElement schema,
+        string exclusiveProperty,
+        string inclusiveProperty)
+    {
+        if (schema.ValueKind != JsonValueKind.Object ||
+            !schema.TryGetProperty(exclusiveProperty, out var exclusive))
+            return null;
+
+        if (exclusive.ValueKind == JsonValueKind.Number &&
+            exclusive.TryGetDecimal(out var numericBound))
+            return numericBound;
+
+        // OpenAPI 3.0 and Swagger 2 use the JSON Schema Draft 4 boolean form:
+        // exclusiveMinimum: true promotes minimum to a strict lower bound.
+        var isLegacyDialect = root.TryGetProperty("swagger", out _) ||
+            (GetString(root, "openapi")?.StartsWith("3.0", StringComparison.Ordinal) ?? false);
+
+        return isLegacyDialect &&
+            exclusive.ValueKind == JsonValueKind.True
+                ? GetDecimal(schema, inclusiveProperty)
+                : null;
     }
 
     private static decimal? GetDecimal(JsonElement element, string propertyName) =>
