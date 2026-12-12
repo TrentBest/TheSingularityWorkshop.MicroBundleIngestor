@@ -124,6 +124,98 @@ public sealed class OpenApiReferenceTests
         Assert.Empty(Assert.Single(api.Operations).Parameters);
     }
 
+    [Fact]
+    public async Task OpenApi31_SchemaReferenceSiblingsAreAppliedAlongsideReferencedSchema()
+    {
+        const string json = """
+        {
+          "openapi": "3.1.0",
+          "info": { "title": "Reference Siblings API" },
+          "paths": {
+            "/records": {
+              "post": {
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/RecordName",
+                        "maxLength": 12,
+                        "pattern": "^[a-z]+$"
+                      }
+                    }
+                  }
+                },
+                "responses": { "204": { "description": "No content" } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "RecordName": { "type": "string", "minLength": 3 }
+            }
+          }
+        }
+        """;
+
+        using var client = new HttpClient(new StubHandler(json));
+        var api = await new OpenApiUrlIngestor(client)
+            .IngestAsync(new Uri("https://example.test/openapi.json"));
+
+        var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
+        Assert.Equal("string", schema.Type);
+        Assert.NotNull(schema.AllOf);
+        Assert.Equal(1, schema.AllOf.Count);
+        Assert.Equal(3, schema.MinLength);
+        Assert.Equal(12, schema.AllOf[0].MaxLength);
+        Assert.Equal("^[a-z]+$", schema.AllOf[0].Pattern);
+
+        var compiled = CapabilityCompiler.Compile(api);
+        var compiledSchema = Assert.Single(compiled.Operations).Inputs.Single(port => port.Name == "body").Schema!;
+        Assert.Equal(3, compiledSchema.MinLength);
+        Assert.Equal(12, Assert.Single(compiledSchema.AllOf!).MaxLength);
+    }
+
+    [Fact]
+    public async Task OpenApi30_SchemaReferenceSiblingsRemainIgnoredByReferenceSemantics()
+    {
+        const string json = """
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Legacy Reference API" },
+          "paths": {
+            "/records": {
+              "post": {
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/RecordName",
+                        "maxLength": 12
+                      }
+                    }
+                  }
+                },
+                "responses": { "204": { "description": "No content" } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "RecordName": { "type": "string", "minLength": 3 }
+            }
+          }
+        }
+        """;
+
+        using var client = new HttpClient(new StubHandler(json));
+        var api = await new OpenApiUrlIngestor(client)
+            .IngestAsync(new Uri("https://example.test/openapi.json"));
+
+        var schema = Assert.Single(api.Operations).RequestBody!.Schema!;
+        Assert.Equal(3, schema.MinLength);
+        Assert.Null(schema.AllOf);
+    }
+
     private sealed class StubHandler(string body) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
