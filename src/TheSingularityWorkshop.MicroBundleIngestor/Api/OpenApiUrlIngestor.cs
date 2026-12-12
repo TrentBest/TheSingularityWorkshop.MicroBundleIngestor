@@ -354,6 +354,31 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
         JsonElement schemaElement,
         int depth = 0)
     {
+        if (IsOpenApi31(root) &&
+            schemaElement.ValueKind == JsonValueKind.Object &&
+            schemaElement.TryGetProperty("$ref", out _))
+        {
+            var referencedElement = ResolveLocalReference(root, schemaElement);
+            if (referencedElement is not { ValueKind: JsonValueKind.Object })
+                return null;
+
+            var referencedSchema = ParseSchema(root, referencedElement.Value, depth);
+            var siblingSchemaElement = CreateReferenceSiblingSchema(schemaElement);
+            if (referencedSchema is null || siblingSchemaElement is null)
+                return referencedSchema;
+
+            using var siblingDocument = JsonDocument.Parse(siblingSchemaElement);
+            var siblingSchema = ParseSchema(root, siblingDocument.RootElement, depth);
+            return siblingSchema is null
+                ? referencedSchema
+                : referencedSchema with
+                {
+                    AllOf = (referencedSchema.AllOf ?? [])
+                        .Append(siblingSchema)
+                        .ToArray()
+                };
+        }
+
         var resolved = ResolveLocalReference(root, schemaElement);
         if (resolved is not { ValueKind: JsonValueKind.Object } schema)
             return null;
@@ -423,6 +448,31 @@ public sealed class OpenApiUrlIngestor(HttpClient httpClient)
             schemaTypes,
             ParseExclusiveBound(root, schema, "exclusiveMinimum", "minimum"),
             ParseExclusiveBound(root, schema, "exclusiveMaximum", "maximum"));
+    }
+
+    private static bool IsOpenApi31(JsonElement root) =>
+        root.TryGetProperty("openapi", out var version) &&
+        version.ValueKind == JsonValueKind.String &&
+        version.GetString() is { } value &&
+        value.StartsWith("3.1", StringComparison.Ordinal);
+
+    private static byte[]? CreateReferenceSiblingSchema(JsonElement referenceObject)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            foreach (var property in referenceObject.EnumerateObject())
+            {
+                if (!string.Equals(property.Name, "$ref", StringComparison.Ordinal))
+                    property.WriteTo(writer);
+            }
+            writer.WriteEndObject();
+        }
+
+        var bytes = stream.ToArray();
+        using var document = JsonDocument.Parse(bytes);
+        return document.RootElement.EnumerateObject().Any() ? bytes : null;
     }
 
     private static IReadOnlyList<ApiSchemaDefinition>? ParseSchemaArray(
