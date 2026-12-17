@@ -11,7 +11,7 @@
   ],
   "branch_count": 2,
   "status": "COMPLIANT",
-  "evaluated_at": "2026-12-16T15:21:58Z",
-  "workflow_run": "https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/actions/runs/49831613283",
-  "triggering_commit": "a1d7b66909d6cd3d8f10f6895066217a6f766552"
+  "evaluated_at": "2026-12-17T10:56:29Z",
+  "workflow_run": "https://github.com/TrentBest/TheSingularityWorkshop.MicroBundleIngestor/actions/runs/50036597432",
+  "triggering_commit": "fa7c5a1f02ee59c2f59b7bd7deb87c94bee3afe6"
 }
